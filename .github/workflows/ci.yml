@@ -13,6 +13,7 @@ permissions:
   contents: read
   pages: write
   id-token: write
+  pull-requests: write
 
 concurrency:
   group: "pages"
@@ -39,6 +40,40 @@ jobs:
           curl -sSL -o yq "https://github.com/mikefarah/yq/releases/download/${YQ_VERSION}/yq_linux_amd64"
           sudo install -m 755 yq /usr/local/bin/yq
           yq --version
+
+      - name: Debug CI failure (temporary, drop after diagnosis)
+        if: failure() && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set +e
+          {
+            echo '#### opa fmt --fail -l policies'
+            opa fmt --fail -l policies
+            echo "EXIT:$?"
+            echo '#### opa fmt diff (policies vs opa-fmt output)'
+            rm -rf /tmp/polfmt && cp -r policies /tmp/polfmt
+            opa fmt -w /tmp/polfmt
+            diff -ru policies /tmp/polfmt | head -200
+            echo "EXIT:$?"
+            echo '#### opa check policies'
+            opa check policies
+            echo "EXIT:$?"
+            echo '#### opa test policies'
+            opa test policies
+            echo "EXIT:$?"
+            echo '#### make examples'
+            make examples
+            echo "EXIT:$?"
+            echo '#### make suspense-demo'
+            make suspense-demo
+            echo "EXIT:$?"
+          } > diag.txt 2>&1
+          head -c 60000 diag.txt > diag-cut.txt
+          if [ -s diag-cut.txt ]; then
+            gh pr comment "$PR_NUMBER" --body-file diag-cut.txt
+          fi
 
       - name: Format check
         run: opa fmt --fail -l policies
