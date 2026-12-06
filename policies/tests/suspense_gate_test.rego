@@ -86,6 +86,7 @@ test_counts_must_be_object if {
 	r := suspense.gate with input as fixture.gate_input(fixture.export, c, fixture.ledger)
 	not r.valid
 	error_rules(r)["closing/counts-must-be-object"]
+
 	# a board the gate cannot read renders no cards
 	count(r.cards) == 0
 	r.verdict == "unreadable"
@@ -95,7 +96,7 @@ test_counts_required_per_number if {
 	c := fixture.with_counts(fixture.closing, {"rowsIn": null})
 	r := suspense.gate with input as fixture.gate_input(fixture.export, c, fixture.ledger)
 	not r.valid
-	error_rules(r)["counts/rowsIn-required"]
+	error_rules(r)["counts/rows-in-required"]
 }
 
 test_counts_must_be_whole_numbers if {

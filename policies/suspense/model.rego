@@ -219,7 +219,7 @@ counts_readable if {
 # something is lost, and that day is an incident, not a Tuesday.
 outcomes_total := t if {
 	counts_readable
-	t := count_value("matched") + count_value("suspended") + count_value("quarantined") + count_value("expired")
+	t := ((count_value("matched") + count_value("suspended")) + count_value("quarantined")) + count_value("expired")
 }
 
 board_closes if {

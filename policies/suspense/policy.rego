@@ -29,7 +29,7 @@ validate := {
 	"findings": sort([f | some f in validate_findings]),
 }
 
-validate_findings := (((((((((((f_input_invalid) | f_today_invalid) | f_export_missing) | f_export_stamps) | f_suspense_shape) | f_quarantine_shape) | f_row_names) | f_envelope) | f_ttl_expired) | f_row_duplicate) | f_quarantine_inside) | f_quarantine_fields
+validate_findings := (((((((((((f_input_invalid | f_today_invalid) | f_export_missing) | f_export_stamps) | f_suspense_shape) | f_quarantine_shape) | f_row_names) | f_envelope) | f_ttl_expired) | f_row_duplicate) | f_quarantine_inside) | f_quarantine_fields)
 
 # --- findings: the input and the clock ------------------------------------------
 
