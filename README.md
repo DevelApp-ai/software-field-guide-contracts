@@ -18,9 +18,7 @@ And it implements the **supply-chain IAM-broker scope gate** from [book issue #1
 And it implements the **component lifecycle evidence gate** from [book issue #105](https://github.com/DevelApp-ai/software-field-guide/issues/105): the component's paper trail as data — versioned transitions, each carrying the evidence its type demands (the bake's sha256 image digest, the patch's provenance source and commit, the upgrade's rehearsed rollback) — judged against the component package manifest, joined by name. A bake without its digest, a patch nobody authored, an upgrade nobody rehearsed the way back for, a transition the record's review never saw, a record nobody has re-read in a year, and a trail answering for somebody else's component: all refused. A transition recorded once and never refreshed is a question, not a fact.
 And it implements the **data contract conformance validator** from [book issue #106](https://github.com/DevelApp-ai/software-field-guide/issues/106): the data contract as data — the dataset it speaks for, the schema that binds it, the freshness SLA and quality thresholds it promises, the owner and the consumers who rely on it, the checks that enforce it in CI, and the change methodology the consumers negotiate against — judged first alone, then against its enforcement record. An unenforced contract, a freshness clause with no SLA, an unversioned promise: refused before the record is even read. And the record is held to the contract: evidence for a dataset the contract never names, a declared check that never ran, a run of a check nobody declared: all refused — a conformance gate, not an advisor, and the contract is not believed until the enforcement record backs it. The validator is honest about what it models: it checks the contract's own completeness — every clause present, internally consistent, and datable — not that enforcement actually ran while CI was trusted, and not that the schema matches the data.
 And it implements the **identity and secrets scope gate** from [book issue #108](https://github.com/DevelApp-ai/software-field-guide/issues/108): the platform's identities and secrets as data — an identity manifest declaring every app that runs with a credential in hand and the secrets it references, each reference narrowed to one scope and dated, and a secrets catalog that is the platform's word for which secrets exist, the scope each grants, the rotation clock each must answer to, and the identities admitted as consumers. Deny-by-default: a reference the catalog cannot vouch for, an identity the catalog never admitted, a scope the catalog never wrote, and a rotation clock that ran out — or no rotation clock at all — are all refused, not advised, and the manifest is not believed until the catalog vouches for every reference. Scope minimality is the manifest's own clause: a wildcard scope never survives validation.
-And it implements the **supply-chain IAM-broker scope gate** from book issue #104: the broker's grants as data — every grant naming one declared consumer principal, one component pinned by sha256 digest, an exact allowed action set, and an expiry — judged at the broker gate against the component package manifest (the component gate's word, book issue #101). A wildcard or glob action, a principal the broker never declared, a component the manifest neither packages nor pins, a grant pinned at a digest the package never published, and an expired grant still on the books are all refused — minimality is a judgment the estate makes, not a hope, and the grants are not believed until the manifest vouches for every one.
-And it implements the **component lifecycle evidence gate** from book issue #105: the component's paper trail as data — versioned transitions, each carrying the evidence its type demands (the bake's sha256 image digest, the patch's provenance source and commit, the upgrade's rehearsed rollback) — judged against the component package manifest, joined by name. A bake without its digest, a patch nobody authored, an upgrade nobody rehearsed the way back for, a transition the record's review never saw, a record nobody has re-read in a year, and a trail answering for somebody else's component: all refused. A transition recorded once and never refreshed is a question, not a fact.
-And it implements the **data contract conformance validator** from book issue #106: the data contract as data — the dataset it speaks for, the schema that binds it, the freshness SLA and quality thresholds it promises, the owner and the consumers who rely on it, the checks that enforce it in CI, and the change methodology the consumers negotiate against — judged first alone, then against its enforcement record. An unenforced contract, a freshness clause with no SLA, an unversioned promise: refused before the record is even read. And the record is held to the contract: evidence for a dataset the contract never names, a declared check that never ran, a run of a check nobody declared: all refused — a conformance gate, not an advisor, and the contract is not believed until the enforcement record backs it. The validator is honest about what it models: it checks the contract's own completeness — every clause present, internally consistent, and datable — not that enforcement actually ran while CI was trusted, and not that the schema matches the data.
+And it implements the **reconciliation and suspense ledger gate** from [book issue #120](https://github.com/DevelApp-ai/software-field-guide/issues/120): the deferred-matching chapter's disciplines as checkable facts on three recorded documents — the suspense export (the day's unmatched rows as data, each early row stored verbatim under its envelope: the failure class that classified it, the retry count, the first-seen and last-attempted clocks, and the TTL its class answers to; the bad rows already parked out as quarantine, a separate list), the daily closing record (the board's own numbers: the rows received and the four outcomes they must account for), and the resolution ledger (the currency restatements spend: entries recording resolved rows with the scope facts that make a correction's blast radius computable). The watermark is enforced — a row past its TTL must have left suspense, not kept queueing — quarantine stays separated from suspense, and at the gate the reconciliation identity must close: rows received = matched + suspended + quarantined + expired, with the unaccounted difference named. The day's accounting is not believed until the export backs it.
 Everything is [Open Policy Agent](https://www.openpolicyagent.org/) Rego, compiled from the same source:
 
 | Entry point | Judges | Input |
@@ -78,10 +76,13 @@ Everything is [Open Policy Agent](https://www.openpolicyagent.org/) Rego, compil
 | `identity/validate` | one identity manifest alone | `{"manifest": {...}, "today": "YYYY-MM-DD"}` |
 | `identity/gate` | the secrets catalog against the manifest | `{"manifest": {...}, "catalog": {...}, "today": "YYYY-MM-DD"}` |
 | `identity/audit` | all of it at once — one verdict, the reference cards | the superset of the above |
+| `suspense/validate` | one suspense export alone | `{"export": {...}, "today": "YYYY-MM-DD"}` |
+| `suspense/gate` | the closing record and the resolution ledger against the export | `{"export": {...}, "closing": {...}, "ledger": {...}, "today": "YYYY-MM-DD"}` |
+| `suspense/audit` | all of it at once — one verdict, the board cards | the superset of the above |
 
 The same policies run in CI (native OPA), on the command line, and in the browser playground (compiled to WebAssembly) — one source of truth, no drift between what CI accepts and what the playground says.
 
-Status: **v1.2** — the estate/seam formats, the authorization compiler, the observability linter, the action scope validator, the alert-to-record gate, the deletion evidence validator, the segment render-consistency gate, the ingress hardening conformance validator, the citizen spec-rails conformance linter, the component package conformance validator, the render-matrix consistency gate, the policy-component validation gate, the compliance controls-as-data gate, the supply-chain IAM-broker scope gate, the component lifecycle evidence gate, the data contract conformance validator, and the identity and secrets scope gate work; thresholds and rule names may still sharpen as the book’s companion tools grow (see the book’s issue #53 roadmap).
+Status: **v1.3** — the estate/seam formats, the authorization compiler, the observability linter, the action scope validator, the alert-to-record gate, the deletion evidence validator, the segment render-consistency gate, the ingress hardening conformance validator, the citizen spec-rails conformance linter, the component package conformance validator, the render-matrix consistency gate, the policy-component validation gate, the compliance controls-as-data gate, the supply-chain IAM-broker scope gate, the component lifecycle evidence gate, the data contract conformance validator, the identity and secrets scope gate, and the reconciliation and suspense ledger gate work; thresholds and rule names may still sharpen as the book’s companion tools grow (see the book’s issue #53 roadmap).
 
 ## The contracts
 
@@ -1269,6 +1270,122 @@ make identity-demo
 #      a credential attackers get extra time with
 ```
 
+## The reconciliation and suspense ledger gate
+
+The deferred-matching chapter's YAML makes the day's accounting data, across three recorded documents. The **suspense export** carries the day's unmatched rows as data: every early row stored verbatim under its envelope — the failure class that classified it, the retry count, the first-seen and last-attempted clocks, and the TTL its class answers to (the watermark decided with the business) — and the bad rows already routed out as poison, parked in a separate quarantine list, because quarantine is the contracts chapters' loop and a row in both lists is a routing lie either way. The **daily closing record** is the reconciliation board's own numbers: the rows received, and the four outcomes they must account for — matched, suspended, quarantined, expired. The **resolution ledger** is the currency restatements spend: each entry records a suspended row that resolved, with the scope facts — which keys, which window, which marts the incomplete state fed downstream — that make a restatement's blast radius computable, so correction is scoped instead of a blanket rerun behind which nobody can state what actually changed. The gate joins the three documents by dataset and by day, and the reconciliation identity must close: rows received = matched + suspended + quarantined + expired, per day, per source, with the unaccounted difference named — unaccounted data is an incident, not a Tuesday. A suspended or quarantined count the export does not back (`gate/suspended-mismatch`, `gate/quarantined-mismatch`), a restatement that cites no recorded ledger entries (`gate/restatement-unscoped`), a restatement spending currency the ledger never minted (`gate/restatement-entry-unknown`), and a ledger entry that cannot scope anything (`gate/entry-scope-required`) are all refused — a conformance gate, not an advisor, and the day's accounting is not believed until the export backs it. The verdict ladder separates the failures honestly: `unreadable` (a document the gate cannot read), `drifts` (only join drifts), `consistent`. The validator is honest about what it models: it judges the recorded exports, never a live database connection, and the restatement scope it checks is the scope the ledger states, not the rerun the platform actually executed. A deliberately uncited ledger entry is evidence on file, not a drift — availability is not a failure.
+
+```yaml
+# export.yaml — the day's unmatched rows, under their envelopes
+dataset: monitoring.turbine-logs
+version: 1
+exportDate: 2026-10-20          # the day it speaks for
+exportedOn: 2026-10-20          # the day it was cut
+
+suspense:                        # early data, stored verbatim
+  - row: webhook-4411
+    failureClass: master-not-arrived
+    retryCount: 3
+    firstSeen: 2026-10-18
+    lastAttempted: 2026-10-20
+    ttlDays: 14                  # the watermark of its class
+  - row: webhook-4417
+    failureClass: master-not-arrived
+    retryCount: 1
+    firstSeen: 2026-10-19
+    lastAttempted: 2026-10-20
+    ttlDays: 14
+  - row: scada-log-2201
+    failureClass: master-not-arrived
+    retryCount: 5
+    firstSeen: 2026-10-16
+    lastAttempted: 2026-10-20
+    ttlDays: 21
+
+quarantine:                      # bad data, parked on its way out
+  - row: webhook-9902
+    failureClass: poison.schema-mismatch
+    quarantinedOn: 2026-10-20
+```
+
+```yaml
+# closing.yaml — the board's own numbers for the day
+dataset: monitoring.turbine-logs
+version: 1
+date: 2026-10-20                # the day it closes
+owner: Monitoring team           # the day the identity does not close is an incident
+
+counts:                          # rows received = matched + suspended + quarantined + expired
+  rowsIn: 12
+  matched: 7
+  suspended: 3                   # must equal the export's suspense list
+  quarantined: 1                 # must equal the export's quarantine list
+  expired: 1                     # past their watermark, parked with reason codes
+```
+
+```yaml
+# ledger.yaml — the currency restatements spend
+dataset: monitoring.turbine-logs
+version: 1
+
+entries:                         # resolutions, with their scope facts on file
+  - entry: res-0001              # rows resolved on earlier days need not be
+    row: webhook-4402            # in the day's export — the ledger remembers
+    resolvedOn: 2026-10-17
+    scope:
+      keys: [turbine-0307]       # which keys the incomplete state fed
+      window: 2026-10-10         # the day the incomplete window began
+      marts: [os-configuration, availability-rollup]
+
+restatements:                    # recorded where the scope they spent lives
+  - restatement: rest-0001
+    restatedOn: 2026-10-18
+    entries: [res-0001]          # scope is computed from recorded entries
+```
+
+### What the gate enforces and proofs
+
+- **Loud validation of the export alone** (`suspense/validate`): the stamps — a version, a dataset, the day it speaks for, the day it was cut, neither before its own day nor after today (`export/*`), the two lists as arrays of objects (`suspense/*`, `quarantine/*`), every row named and named once (`row/required`, `row/duplicate`), and the envelope complete and internally honest — a failure class, a whole-number retry count, real first-seen and last-attempted clocks that do not run backwards and do not report the future, and a whole-number TTL (`envelope/*`) — the watermark honored, a row past its TTL still waiting refused (`ttl/expired-still-suspended`), quarantine separated from suspense (`suspense/quarantine-inside`), and the quarantine rows' own fields present (`quarantine/failure-class-required`, `quarantine/quarantined-on-invalid`).
+- **The preconditions** (`suspense/gate`): the closing record and the ledger must be readable before the join is asked — the closing record present, stamped, dated, and owned (`closing/*`), its five board numbers whole (`counts/*`); the ledger present and stamped (`ledger/*`), its entries and restatements as arrays of objects (`ledger/*`, `entry/*`, `restatement/restated-on-invalid`), each entry named once.
+- **The joins** (`suspense/gate`): the documents must speak for the same dataset and the same day — `gate/dataset-mismatch`, `gate/ledger-dataset-mismatch`, `gate/date-mismatch`.
+- **The named drifts** (`suspense/gate`, severity `error` — the gate refuses, `valid: false`, verdict `drifts`): a reconciliation identity that does not close (`gate/identity-breach`, naming the unaccounted difference — or the rows accounted twice), a suspended or quarantined count the export does not back (`gate/suspended-mismatch`, `gate/quarantined-mismatch`), a restatement with no recorded scope (`gate/restatement-unscoped`), a restatement citing an entry the ledger never recorded (`gate/restatement-entry-unknown`), and a ledger entry that enabled nothing (`gate/entry-scope-required` — no keys, no window, no marts).
+- **The cards** (`suspense/gate`): one card per board number — rows in, matched, suspended, quarantined, expired — verdict by the join, so the whole board renders in the playground; a board the gate cannot read renders no cards, honestly.
+- **One audit** (`suspense/audit`): the composed entrypoint for CI and the playground — one verdict, one findings list, and the board cards alongside. The composed union deduplicates shared conditions, so an export stamped wrong reports once, whichever lens caught it.
+
+The done-when proof from book issue #120 runs as a single target:
+
+```sh
+make suspense-demo
+# → 1. the suspense export validates
+#   2. the control passes the gate and renders consistent
+#      control verdict: consistent — the whole board says so, one card per board number
+#   3. a row without its failure class is caught at validation:
+#      caught as expected: envelope/failure-class-required naming webhook-4411 — a row
+#      nobody can route, re-attempt, or age
+#   4. an envelope whose clocks run backwards is caught at validation:
+#      caught as expected: envelope/clocks-inverted — evidence nobody re-read
+#   5. a row past its watermark still waiting is caught at validation:
+#      caught as expected: ttl/expired-still-suspended naming scada-log-2201 — the
+#      watermark said stop waiting, and nobody stopped
+#   6. a row in both lists is caught, and the gate refuses to answer:
+#      caught as expected: suspense/quarantine-inside, verdict unreadable — poison
+#      and early at once is a routing lie either way
+#   7. an identity that does not close is caught at the join:
+#      caught as expected: gate/identity-breach — unaccounted data is an incident,
+#      not a Tuesday
+#   8. a suspended count the export does not carry is caught at the join:
+#      caught as expected: gate/suspended-mismatch — a row that never appears in
+#      the identity is exactly what quietly rots
+#   9. a restatement with no ledger scope is caught at the join:
+#      caught as expected: gate/restatement-unscoped naming rest-0001 — a blanket
+#      rerun behind which nobody can state what changed
+#  10. an entry that enabled nothing is caught at the join:
+#      caught as expected: gate/entry-scope-required naming res-0002 — a currency
+#      nobody can spend
+#  11. a ledger for another dataset is caught at the join:
+#      caught as expected: gate/ledger-dataset-mismatch — scope minted for somebody
+#      else's dataset is not evidence here
+```
+
 ## Command line
 
 Requirements: [OPA](https://www.openpolicyagent.org/docs/) v1.21+, [yq](https://github.com/mikefarah/yq) v4, [jq](https://jqlang.github.io/jq/).
@@ -1309,6 +1426,8 @@ make check-datacontract TODAY=2026-10-20      # the data contract alone
 make datacontract-gate TODAY=2026-10-20       # the enforcement record against the contract
 make check-identity TODAY=2026-10-20          # the identity manifest alone
 make identity-gate TODAY=2026-10-20           # the secrets catalog against the manifest
+make check-suspense TODAY=2026-10-20          # the suspense export alone
+make suspense-gate  TODAY=2026-10-20          # the closing record and the ledger against the export
 ```
 
 `TODAY` defaults to the current date. `make examples` validates everything in [examples/](examples/) against the pinned anchor date `2026-10-20` so CI stays deterministic. Every `check-*` and `obs-*` target exits non-zero when the verdict is invalid — safe for CI and pre-commit hooks; the findings print above the failure line. To validate an estate split across directories, paste the JSON form directly:
@@ -1319,7 +1438,7 @@ opa eval -d policies -I 'data.estate.cross.validate' < bundle.json
 
 ## Playground
 
-The browser playground validates contracts and explains authorization decisions entirely client-side — the Rego is compiled to WebAssembly and evaluated in your browser; nothing is uploaded. The **Authz explainer** tab answers a request against a policy set and renders the decision trace: every rule considered, the criterion each non-firing rule failed on, and the rule that decided. The **Obs linter** tab runs the whole observability audit — contracts, scan, and metrics export — and renders the findings plus the per-metric cardinality arithmetic. The **Alert gate** tab runs the alerting contract and the incident register together and renders the findings plus the linkage map — one row per fired alert, each showing the record it landed in or NO RECORD. The **Action scope** tab gates an agent manifest against the action registry and renders the findings plus the per-agent scoping: what each agent may do, at which stage. The **Erasure gate** tab judges a right-to-be-forgotten case against the DEK registry and renders the verdict — forgotten, pending, honest, or incomplete — plus one row per inventory store: swept, expired, pending, or unswept. The **Segment gate** tab gates fabric renders, flow evidence, and a promotion PR against the segment contract and renders the verdict — consistent, review, or inconsistent — plus one card per contract rule: consistent, audit, mismatched, missing, or dead. The **Ingress gate** tab gates a drill record against the ingress posture case and renders the verdict — hardened, review, or exposed — plus the posture cards: one per judged item across the six areas, each with the record that resolved it. The **Citizen gate** tab gates the app's spec and the platform guardrail registry against the citizen app manifest and renders the verdict — aligned, advises changes, or unreadable — plus the advice cards: one per judged item across the four areas, aligned or advises, because the gate is an advisor, not a blocker. The **Component gate** tab gates a component package manifest against the component registry and renders the verdict — consistent, drifts, or unreadable — plus the conformance cards: one for the package registration, one per pinned dependency, because the package does not ship until every drift is fixed. The **Matrix gate** tab gates every fabric's rendered copy of the package against the component package manifest and renders the verdict — consistent, drifts, or unreadable — plus the fabric cards: one per declared fabric, because the renders are not believed until every fabric agrees. The **Policy gate** tab gates the package manifest's policy bindings against the policy component catalog and renders the verdict — consistent, drifts, or unreadable — plus the policy cards: one per bound policy, because the same catalog backs many packages and no row is a drift by inventory. The **Compliance gate** tab gates the requirements catalog against the controls manifest — evidence sources, controls, and their review clocks — and renders the verdict — consistent, drifts, or unreadable — plus the requirement cards: one per declared requirement, because compliance is coverage and coverage is a join, not a claim. The **IAM Broker gate** tab gates the broker's issued grants against the component package manifest and renders the verdict — consistent, drifts, or unreadable — plus the grant cards: one per issued grant, principal on component, because the grants are not believed until the manifest vouches for every one. The **Lifecycle gate** tab gates the component’s lifecycle record against the component package manifest and renders the verdict — consistent, drifts, or unreadable — plus the transition cards: one per recorded transition, because a transition is not believed until its evidence vouches for it. The **Data contract gate** tab gates the contract’s enforcement record against the data contract and renders the verdict — consistent, drifts, or unreadable — plus the check cards: one per declared check, because the contract is not believed until the enforcement record backs it. The **Identity gate** tab gates the identity manifest against the secrets catalog and renders the verdict — consistent, drifts, or unreadable — plus the reference cards: one per declared reference, with the rotation clock in the details, because the manifest is not believed until the catalog vouches for every reference.
+The browser playground validates contracts and explains authorization decisions entirely client-side — the Rego is compiled to WebAssembly and evaluated in your browser; nothing is uploaded. The **Authz explainer** tab answers a request against a policy set and renders the decision trace: every rule considered, the criterion each non-firing rule failed on, and the rule that decided. The **Obs linter** tab runs the whole observability audit — contracts, scan, and metrics export — and renders the findings plus the per-metric cardinality arithmetic. The **Alert gate** tab runs the alerting contract and the incident register together and renders the findings plus the linkage map — one row per fired alert, each showing the record it landed in or NO RECORD. The **Action scope** tab gates an agent manifest against the action registry and renders the findings plus the per-agent scoping: what each agent may do, at which stage. The **Erasure gate** tab judges a right-to-be-forgotten case against the DEK registry and renders the verdict — forgotten, pending, honest, or incomplete — plus one row per inventory store: swept, expired, pending, or unswept. The **Segment gate** tab gates fabric renders, flow evidence, and a promotion PR against the segment contract and renders the verdict — consistent, review, or inconsistent — plus one card per contract rule: consistent, audit, mismatched, missing, or dead. The **Ingress gate** tab gates a drill record against the ingress posture case and renders the verdict — hardened, review, or exposed — plus the posture cards: one per judged item across the six areas, each with the record that resolved it. The **Citizen gate** tab gates the app's spec and the platform guardrail registry against the citizen app manifest and renders the verdict — aligned, advises changes, or unreadable — plus the advice cards: one per judged item across the four areas, aligned or advises, because the gate is an advisor, not a blocker. The **Component gate** tab gates a component package manifest against the component registry and renders the verdict — consistent, drifts, or unreadable — plus the conformance cards: one for the package registration, one per pinned dependency, because the package does not ship until every drift is fixed. The **Matrix gate** tab gates every fabric's rendered copy of the package against the component package manifest and renders the verdict — consistent, drifts, or unreadable — plus the fabric cards: one per declared fabric, because the renders are not believed until every fabric agrees. The **Policy gate** tab gates the package manifest's policy bindings against the policy component catalog and renders the verdict — consistent, drifts, or unreadable — plus the policy cards: one per bound policy, because the same catalog backs many packages and no row is a drift by inventory. The **Compliance gate** tab gates the requirements catalog against the controls manifest — evidence sources, controls, and their review clocks — and renders the verdict — consistent, drifts, or unreadable — plus the requirement cards: one per declared requirement, because compliance is coverage and coverage is a join, not a claim. The **IAM Broker gate** tab gates the broker's issued grants against the component package manifest and renders the verdict — consistent, drifts, or unreadable — plus the grant cards: one per issued grant, principal on component, because the grants are not believed until the manifest vouches for every one. The **Lifecycle gate** tab gates the component’s lifecycle record against the component package manifest and renders the verdict — consistent, drifts, or unreadable — plus the transition cards: one per recorded transition, because a transition is not believed until its evidence vouches for it. The **Data contract gate** tab gates the contract’s enforcement record against the data contract and renders the verdict — consistent, drifts, or unreadable — plus the check cards: one per declared check, because the contract is not believed until the enforcement record backs it. The **Identity gate** tab gates the identity manifest against the secrets catalog and renders the verdict — consistent, drifts, or unreadable — plus the reference cards: one per declared reference, with the rotation clock in the details, because the manifest is not believed until the catalog vouches for every reference. The **Suspense gate** tab gates the day's closing record and resolution ledger against the suspense export and renders the verdict — consistent, drifts, or unreadable — plus the board cards: one per board number, verdict by the join, because the day's accounting is not believed until the export backs it.
 
 - **Deployed:** CI builds the playground and deploys it on every push to `main` through the official GitHub Pages actions. Make sure Settings → Pages → Build and deployment → Source is set to **GitHub Actions** (the repo started from the Jekyll scaffold; if Pages was set up that way, this already matches).
 - **Locally from a checkout:** run `make site`, then serve the `site-build/` folder over http (WebAssembly does not load over `file://`), e.g. `python3 -m http.server 8000 -d site-build`.
@@ -1346,7 +1465,8 @@ policies/broker/    lib, model, policy, gate, audit
 policies/lifecycle/ lib, model, policy, gate, audit
 policies/datacontract/ lib, model, policy, gate, audit
 policies/identity/  lib, model, policy, gate, audit
-policies/tests/     Rego unit tests with embedded fixtures (estate + authz + obs + alerts + actions + erasure + segment + ingress + citizen + component + matrix + policy + compliance + broker + lifecycle + datacontract + identity)
+policies/suspense/   lib, model, policy, gate, audit
+policies/tests/     Rego unit tests with embedded fixtures (estate + authz + obs + alerts + actions + erasure + segment + ingress + citizen + component + matrix + policy + compliance + broker + lifecycle + datacontract + identity + suspense)
 schemas/            JSON Schema (draft-07) for every contract format + the policy set
 examples/           valid YAML contracts, a bundle, an authz policy set, the action
                     registry/manifest pair, the observability demo (contracts +
@@ -1366,12 +1486,14 @@ examples/           valid YAML contracts, a bundle, an authz policy set, the act
                     broken variants), and the data-contract demo
                     (contract + enforcement record, plus broken variants), and the
                     identity and secrets demo (identity manifest + secrets
-                    catalog, plus broken variants)
+                    catalog, plus broken variants), and the reconciliation and
+                    suspense ledger demo (suspense export + closing record +
+                    resolution ledger, plus broken variants)
 scan/               instrumentation scanner feeding the obs linter
 site/               single-page playground (plus vendored opa-wasm)
 test/e2e.mjs        node smoke test: wasm builds + vendored browser bundle
-Makefile            check/test/build/site/e2e/check-*/explain-authz/obs-*/alerts-*/actions-*/erasure-*/segment-*/ingress-*/citizen-*/component-*/matrix-*/policy-*/compliance-*/broker-*/lifecycle-*/datacontract-*/identity-* targets
-.github/workflows/  CI: fmt, check, tests, examples, obs demo, alerts demo, actions demo, erasure demo, segment demo, ingress demo, citizen demo, component demo, matrix demo, policy demo, compliance demo, broker demo, lifecycle demo, datacontract demo, identity demo, wasm build, e2e, Pages deploy
+Makefile            check/test/build/site/e2e/check-*/explain-authz/obs-*/alerts-*/actions-*/erasure-*/segment-*/ingress-*/citizen-*/component-*/matrix-*/policy-*/compliance-*/broker-*/lifecycle-*/datacontract-*/identity-*/suspense-* targets
+.github/workflows/  CI: fmt, check, tests, examples, obs demo, alerts demo, actions demo, erasure demo, segment demo, ingress demo, citizen demo, component demo, matrix demo, policy demo, compliance demo, broker demo, lifecycle demo, datacontract demo, identity demo, suspense demo, wasm build, e2e, Pages deploy
 ```
 
 ## Design notes

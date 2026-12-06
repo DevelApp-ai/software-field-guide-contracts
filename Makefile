@@ -123,6 +123,17 @@
 #   make identity-demo the done-when proof: a secret with no rotation
 #                      clock and an undeclared identity caught citing
 #                      both files (runs the whole demo)
+#   make check-suspense validate the suspense export (its stamps, the
+#                      two lists, every envelope, the watermark, the
+#                      rows named once, quarantine kept separate)
+#                      [SUSPENSE_EXPORT=...] [TODAY=...]
+#   make suspense-gate gate the day's closing record and resolution
+#                      ledger against the export — the reconciliation
+#                      identity must close [SUSPENSE_EXPORT=...
+#                      SUSPENSE_CLOSING=... SUSPENSE_LEDGER=...] [TODAY=...]
+#   make suspense-demo the done-when proof: a row past its watermark
+#                      and an identity that does not close caught
+#                      citing all three files (runs the whole demo)
 
 # Requirements: opa (v1.21+), jq, yq (v4). CI pins TODAY to an anchor date so
 # the examples stay valid; locally TODAY defaults to the current date.
@@ -171,6 +182,9 @@ DATACONTRACT ?= examples/datacontract/datacontract.yaml
 DATACONTRACT_ENFORCEMENT ?= examples/datacontract/enforcement.yaml
 IDENTITY_MANIFEST ?= examples/identity/manifest.yaml
 IDENTITY_CATALOG ?= examples/identity/catalog.yaml
+SUSPENSE_EXPORT ?= examples/suspense/export.yaml
+SUSPENSE_CLOSING ?= examples/suspense/closing.yaml
+SUSPENSE_LEDGER ?= examples/suspense/ledger.yaml
 
 .PHONY: fmt check test build site e2e \
 	check-enclave check-seam check-bundle check-authz \
@@ -190,6 +204,7 @@ IDENTITY_CATALOG ?= examples/identity/catalog.yaml
 	check-lifecycle lifecycle-gate lifecycle-demo \
 	check-datacontract datacontract-gate datacontract-demo \
 	check-identity identity-gate identity-demo \
+	check-suspense suspense-gate suspense-demo \
 	examples ci
 
 fmt:
@@ -261,6 +276,9 @@ build:
 	$(OPA) build -t wasm -e identity/audit -o build/identity.tar.gz policies
 	tar -xzf build/identity.tar.gz -C build /policy.wasm
 	mv build/policy.wasm build/wasm/identity.wasm
+	$(OPA) build -t wasm -e suspense/audit -o build/suspense.tar.gz policies
+	tar -xzf build/suspense.tar.gz -C build /policy.wasm
+	mv build/policy.wasm build/wasm/suspense.wasm
 
 site: build
 	rm -rf site-build
@@ -1989,6 +2007,158 @@ identity-demo:
 	@echo "caught as expected: gate/rotation-overdue naming settlement-signing-key — a credential attackers get extra time with"
 	@echo "--- identity demo: all done-when proofs passed ---"
 
+# Validate the suspense export alone — the deferred-matching
+# chapter's disciplines as checkable facts on one recorded document:
+# every early row carries its envelope, the watermark is honored,
+# and quarantine stays separated from suspense. It judges the
+# recorded export, never a live database connection.
+check-suspense:
+	@test -f "$(SUSPENSE_EXPORT)" || { echo "usage: make check-suspense [SUSPENSE_EXPORT=...] [TODAY=YYYY-MM-DD]"; exit 2; }
+	@mkdir -p build
+	yq -o=json '.' '$(SUSPENSE_EXPORT)' \
+		| jq -cs --arg today "$(TODAY)" --arg exportFile "$(SUSPENSE_EXPORT)" '{export: .[0], today: $$today, exportFile: $$exportFile}' \
+		| $(OPA) eval -d policies -I 'data.suspense.validate' --format=pretty | tee build/check-suspense.json
+	@jq -e '.valid == true' build/check-suspense.json > /dev/null \
+		|| { echo "check-suspense: the suspense export is not valid — findings above"; exit 1; }
+
+# Gate the day's accounting — the reconciliation and suspense
+# ledger conformance gate. Three recorded documents meet: the
+# closing record's board, the export's two lists, and the
+# resolution ledger. The identity must close, the counts the board
+# claims must be the counts the export carries, and restatements
+# must spend recorded scope. A conformance gate, not an advisor.
+suspense-gate:
+	@test -f "$(SUSPENSE_EXPORT)" || { echo "usage: make suspense-gate [SUSPENSE_EXPORT=... SUSPENSE_CLOSING=... SUSPENSE_LEDGER=...] [TODAY=YYYY-MM-DD]"; exit 2; }
+	@mkdir -p build
+	yq -o=json '.' '$(SUSPENSE_EXPORT)' '$(SUSPENSE_CLOSING)' '$(SUSPENSE_LEDGER)' \
+		| jq -cs --arg today "$(TODAY)" --arg exportFile "$(SUSPENSE_EXPORT)" --arg closingFile "$(SUSPENSE_CLOSING)" --arg ledgerFile "$(SUSPENSE_LEDGER)" \
+			'{export: .[0], closing: .[1], ledger: .[2], today: $$today, exportFile: $$exportFile, closingFile: $$closingFile, ledgerFile: $$ledgerFile}' \
+		| $(OPA) eval -d policies -I 'data.suspense.gate' --format=pretty | tee build/suspense-gate.json
+	@jq -e '.valid == true' build/suspense-gate.json > /dev/null \
+		|| { echo "suspense-gate: the day's accounting is not in conformance — findings above"; exit 1; }
+
+# The done-when proof for book issue #120: the reconciliation and
+# suspense ledger gate refuses. Runs the control trio end to end,
+# then proves every broken variant bites exactly once with its
+# named rule — four at validation, five at the join — and that
+# each bite renders its verdict honestly.
+suspense-demo:
+	@echo "--- 1. the suspense export validates ---"
+	@$(MAKE) check-suspense TODAY=$(ANCHOR_TODAY)
+	@echo "--- 2. the control passes the gate and renders consistent ---"
+	@$(MAKE) suspense-gate TODAY=$(ANCHOR_TODAY)
+	@grep -q '"verdict": "consistent"' build/suspense-gate.json \
+		|| { echo "FAIL: the control gate did not render the consistent verdict"; cat build/suspense-gate.json; exit 1; }
+	@jq -e '.cards | length == 5' build/suspense-gate.json > /dev/null \
+		|| { echo "FAIL: the control did not render one card per board number"; cat build/suspense-gate.json; exit 1; }
+	@echo "control verdict: consistent — the whole board says so, one card per board number"
+	@echo "--- 3. a row without its failure class is caught at validation ---"
+	@if $(MAKE) check-suspense SUSPENSE_EXPORT=examples/suspense/broken/export.no-failure-class.yaml TODAY=$(ANCHOR_TODAY) > build/suspense-no-failure-class.txt 2>&1; \
+		then echo "FAIL: the classless row passed validation"; cat build/suspense-no-failure-class.txt; exit 1; \
+		else grep -q 'envelope/failure-class-required' build/suspense-no-failure-class.txt \
+			|| { echo "FAIL: the validator failed without the failure-class rule"; cat build/suspense-no-failure-class.txt; exit 1; }; \
+		fi
+	@test $$(jq '[.findings[] | select(.severity == "error")] | length' build/check-suspense.json) -eq 1 \
+		|| { echo "FAIL: the variant must bite exactly once"; cat build/suspense-no-failure-class.txt; exit 1; }
+	@grep -q 'webhook-4411' build/suspense-no-failure-class.txt \
+		|| { echo "FAIL: the finding does not name the row that lost its class"; cat build/suspense-no-failure-class.txt; exit 1; }
+	@echo "caught as expected: envelope/failure-class-required naming webhook-4411 — a row nobody can route, re-attempt, or age"
+	@echo "--- 4. an envelope whose clocks run backwards is caught at validation ---"
+	@if $(MAKE) check-suspense SUSPENSE_EXPORT=examples/suspense/broken/export.clocks-inverted.yaml TODAY=$(ANCHOR_TODAY) > build/suspense-clocks.txt 2>&1; \
+		then echo "FAIL: the inverted clocks passed validation"; cat build/suspense-clocks.txt; exit 1; \
+		else grep -q 'envelope/clocks-inverted' build/suspense-clocks.txt \
+			|| { echo "FAIL: the validator failed without the clocks rule"; cat build/suspense-clocks.txt; exit 1; }; \
+		fi
+	@test $$(jq '[.findings[] | select(.severity == "error")] | length' build/check-suspense.json) -eq 1 \
+		|| { echo "FAIL: the variant must bite exactly once"; cat build/suspense-clocks.txt; exit 1; }
+	@echo "caught as expected: envelope/clocks-inverted — evidence nobody re-read"
+	@echo "--- 5. a row past its watermark still waiting is caught at validation ---"
+	@if $(MAKE) check-suspense SUSPENSE_EXPORT=examples/suspense/broken/export.ttl-expired-still-suspended.yaml TODAY=$(ANCHOR_TODAY) > build/suspense-ttl.txt 2>&1; \
+		then echo "FAIL: the stranded row passed validation"; cat build/suspense-ttl.txt; exit 1; \
+		else grep -q 'ttl/expired-still-suspended' build/suspense-ttl.txt \
+			|| { echo "FAIL: the validator failed without the watermark rule"; cat build/suspense-ttl.txt; exit 1; }; \
+		fi
+	@test $$(jq '[.findings[] | select(.severity == "error")] | length' build/check-suspense.json) -eq 1 \
+		|| { echo "FAIL: the variant must bite exactly once"; cat build/suspense-ttl.txt; exit 1; }
+	@grep -q 'scada-log-2201' build/suspense-ttl.txt \
+		|| { echo "FAIL: the finding does not name the row that never left"; cat build/suspense-ttl.txt; exit 1; }
+	@echo "caught as expected: ttl/expired-still-suspended naming scada-log-2201 — the watermark said stop waiting, and nobody stopped"
+	@echo "--- 6. a row in both lists is caught at validation, and the gate refuses to answer ---"
+	@if $(MAKE) check-suspense SUSPENSE_EXPORT=examples/suspense/broken/export.quarantine-inside.yaml TODAY=$(ANCHOR_TODAY) > build/suspense-inside.txt 2>&1; \
+		then echo "FAIL: the double-listed row passed validation"; cat build/suspense-inside.txt; exit 1; \
+		else grep -q 'suspense/quarantine-inside' build/suspense-inside.txt \
+			|| { echo "FAIL: the validator failed without the boundary rule"; cat build/suspense-inside.txt; exit 1; }; \
+		fi
+	@test $$(jq '[.findings[] | select(.severity == "error")] | length' build/check-suspense.json) -eq 1 \
+		|| { echo "FAIL: the variant must bite exactly once"; cat build/suspense-inside.txt; exit 1; }
+	@if $(MAKE) suspense-gate SUSPENSE_EXPORT=examples/suspense/broken/export.quarantine-inside.yaml TODAY=$(ANCHOR_TODAY) > build/suspense-inside-gate.txt 2>&1; \
+		then echo "FAIL: the double-listed row passed the gate"; cat build/suspense-inside-gate.txt; exit 1; \
+		else grep -q '"verdict": "unreadable"' build/suspense-inside-gate.txt \
+			|| { echo "FAIL: the gate did not render the unreadable verdict"; cat build/suspense-inside-gate.txt; exit 1; }; \
+		fi
+	@echo "caught as expected: suspense/quarantine-inside, verdict unreadable — poison and early at once is a routing lie either way"
+	@echo "--- 7. an identity that does not close is caught at the join ---"
+	@if $(MAKE) suspense-gate SUSPENSE_CLOSING=examples/suspense/broken/closing.identity-breach.yaml TODAY=$(ANCHOR_TODAY) > build/suspense-identity.txt 2>&1; \
+		then echo "FAIL: the open identity passed the gate"; cat build/suspense-identity.txt; exit 1; \
+		else grep -q 'gate/identity-breach' build/suspense-identity.txt \
+			|| { echo "FAIL: the gate failed without the identity rule"; cat build/suspense-identity.txt; exit 1; }; \
+		fi
+	@jq -e '[.findings[]] | length == 1' build/suspense-gate.json > /dev/null \
+		|| { echo "FAIL: the variant must bite exactly once"; cat build/suspense-gate.json; exit 1; }
+	@grep -q '"verdict": "drifts"' build/suspense-gate.json \
+		|| { echo "FAIL: the gate did not render the drifts verdict"; cat build/suspense-gate.json; exit 1; }
+	@grep -q 'unaccounted' build/suspense-identity.txt \
+		|| { echo "FAIL: the finding does not name the unaccounted difference"; cat build/suspense-identity.txt; exit 1; }
+	@echo "caught as expected: gate/identity-breach — unaccounted data is an incident, not a Tuesday"
+	@echo "--- 8. a suspended count the export does not carry is caught at the join ---"
+	@if $(MAKE) suspense-gate SUSPENSE_CLOSING=examples/suspense/broken/closing.suspended-mismatch.yaml TODAY=$(ANCHOR_TODAY) > build/suspense-suspended.txt 2>&1; \
+		then echo "FAIL: the padded suspended count passed the gate"; cat build/suspense-suspended.txt; exit 1; \
+		else grep -q 'gate/suspended-mismatch' build/suspense-suspended.txt \
+			|| { echo "FAIL: the gate failed without the suspended rule"; cat build/suspense-suspended.txt; exit 1; }; \
+		fi
+	@jq -e '[.findings[]] | length == 1' build/suspense-gate.json > /dev/null \
+		|| { echo "FAIL: the variant must bite exactly once"; cat build/suspense-gate.json; exit 1; }
+	@grep -q '"verdict": "drifts"' build/suspense-gate.json \
+		|| { echo "FAIL: the gate did not render the drifts verdict"; cat build/suspense-gate.json; exit 1; }
+	@echo "caught as expected: gate/suspended-mismatch — a row that never appears in the identity is exactly what quietly rots"
+	@echo "--- 9. a restatement with no ledger scope is caught at the join ---"
+	@if $(MAKE) suspense-gate SUSPENSE_LEDGER=examples/suspense/broken/ledger.restatement-unscoped.yaml TODAY=$(ANCHOR_TODAY) > build/suspense-unscoped.txt 2>&1; \
+		then echo "FAIL: the blanket rerun passed the gate"; cat build/suspense-unscoped.txt; exit 1; \
+		else grep -q 'gate/restatement-unscoped' build/suspense-unscoped.txt \
+			|| { echo "FAIL: the gate failed without the scope rule"; cat build/suspense-unscoped.txt; exit 1; }; \
+		fi
+	@jq -e '[.findings[]] | length == 1' build/suspense-gate.json > /dev/null \
+		|| { echo "FAIL: the variant must bite exactly once"; cat build/suspense-gate.json; exit 1; }
+	@grep -q '"verdict": "drifts"' build/suspense-gate.json \
+		|| { echo "FAIL: the gate did not render the drifts verdict"; cat build/suspense-gate.json; exit 1; }
+	@grep -q 'rest-0001' build/suspense-unscoped.txt \
+		|| { echo "FAIL: the finding does not name the unscoped restatement"; cat build/suspense-unscoped.txt; exit 1; }
+	@echo "caught as expected: gate/restatement-unscoped naming rest-0001 — a blanket rerun behind which nobody can state what changed"
+	@echo "--- 10. an entry that enabled nothing is caught at the join ---"
+	@if $(MAKE) suspense-gate SUSPENSE_LEDGER=examples/suspense/broken/ledger.entry-scopeless.yaml TODAY=$(ANCHOR_TODAY) > build/suspense-scopeless.txt 2>&1; \
+		then echo "FAIL: the scopeless entry passed the gate"; cat build/suspense-scopeless.txt; exit 1; \
+		else grep -q 'gate/entry-scope-required' build/suspense-scopeless.txt \
+			|| { echo "FAIL: the gate failed without the entry-scope rule"; cat build/suspense-scopeless.txt; exit 1; }; \
+		fi
+	@jq -e '[.findings[]] | length == 1' build/suspense-gate.json > /dev/null \
+		|| { echo "FAIL: the variant must bite exactly once"; cat build/suspense-gate.json; exit 1; }
+	@grep -q '"verdict": "drifts"' build/suspense-gate.json \
+		|| { echo "FAIL: the gate did not render the drifts verdict"; cat build/suspense-gate.json; exit 1; }
+	@grep -q 'res-0002' build/suspense-scopeless.txt \
+		|| { echo "FAIL: the finding does not name the entry that enabled nothing"; cat build/suspense-scopeless.txt; exit 1; }
+	@echo "caught as expected: gate/entry-scope-required naming res-0002 — a currency nobody can spend"
+	@echo "--- 11. a ledger for another dataset is caught at the join ---"
+	@if $(MAKE) suspense-gate SUSPENSE_LEDGER=examples/suspense/broken/ledger.wrong-dataset.yaml TODAY=$(ANCHOR_TODAY) > build/suspense-wrong-dataset.txt 2>&1; \
+		then echo "FAIL: the other dataset's ledger passed the gate"; cat build/suspense-wrong-dataset.txt; exit 1; \
+		else grep -q 'gate/ledger-dataset-mismatch' build/suspense-wrong-dataset.txt \
+			|| { echo "FAIL: the gate failed without the ledger-dataset rule"; cat build/suspense-wrong-dataset.txt; exit 1; }; \
+		fi
+	@jq -e '[.findings[]] | length == 1' build/suspense-gate.json > /dev/null \
+		|| { echo "FAIL: the variant must bite exactly once"; cat build/suspense-gate.json; exit 1; }
+	@grep -q '"verdict": "drifts"' build/suspense-gate.json \
+		|| { echo "FAIL: the gate did not render the drifts verdict"; cat build/suspense-gate.json; exit 1; }
+	@echo "caught as expected: gate/ledger-dataset-mismatch — scope minted for somebody else's dataset is not evidence here"
+	@echo "--- suspense demo: all done-when proofs passed ---"
 
 # Validate every shipped example against the CI anchor date.
 examples:
@@ -2028,7 +2198,9 @@ examples:
 	$(MAKE) datacontract-gate TODAY=$(ANCHOR_TODAY)
 	$(MAKE) check-identity TODAY=$(ANCHOR_TODAY)
 	$(MAKE) identity-gate TODAY=$(ANCHOR_TODAY)
+	$(MAKE) check-suspense TODAY=$(ANCHOR_TODAY)
+	$(MAKE) suspense-gate TODAY=$(ANCHOR_TODAY)
 
 # Everything CI runs, in order.
-ci: check test examples e2e obs-demo alerts-demo actions-demo erasure-demo segment-demo ingress-demo citizen-demo component-demo matrix-demo policy-demo compliance-demo broker-demo lifecycle-demo datacontract-demo identity-demo
+ci: check test examples e2e obs-demo alerts-demo actions-demo erasure-demo segment-demo ingress-demo citizen-demo component-demo matrix-demo policy-demo compliance-demo broker-demo lifecycle-demo datacontract-demo identity-demo suspense-demo
 	$(OPA) fmt --fail -l policies
