@@ -1,0 +1,48 @@
+# Daily closing record — The Software Field Guide, issue #120.
+#
+# The deferred-matching chapter's second recorded document: the
+# reconciliation board's own numbers for one day. Five numbers, no
+# prose: the rows received, and the four outcomes they must account
+# for — matched, suspended, quarantined, expired. The accounting
+# identity is the board's reason to exist: rows received = matched +
+# suspended + quarantined + expired, per day, per source, as a query
+# whose result is either equal or an incident — unaccounted data is
+# an incident, not a Tuesday. The conformance gate joins this record
+# against the suspense export (export.yaml) and the resolution
+# ledger (ledger.yaml) by dataset and day: the day's accounting is
+# not believed until the export backs it, and the identity must
+# close on the gate's own inputs. The validator is honest about what
+# it models: it checks that the board's five numbers are recorded
+# and internally consistent against the recorded export — not that
+# the warehouse's rows agree with it; that answer lives in the
+# pipeline, not in policy.
+#
+# BROKEN VARIANT — the board claims four rows held in suspense
+# where the export carries three envelopes (with the identity
+# closed over thirteen rows): a row that never appears in the
+# identity is exactly what quietly rots. The gate refuses:
+# gate/suspended-mismatch, verdict drifts. Bites exactly once at
+# the join.
+#
+# The record is seeded, after the chapter's worked example: the
+# wind-turbine OEM's remote monitoring program, the day of
+# 2026-10-20 — thirteen rows received, seven landed against their
+# context, four claimed held in suspense (the export carries three), one routed to quarantine, one
+# past its watermark and parked with its reason code. Example dates
+# are chosen relative to the CI anchor date 2026-10-20.
+
+dataset: monitoring.turbine-logs
+version: 1
+date: 2026-10-20
+owner: Monitoring team
+
+# The board's five numbers: rows received on the left of the
+# identity, the four outcomes on its right. All five are whole
+# numbers — a day can close with nothing quarantined, but never
+# with a fractional row.
+counts:
+  rowsIn: 13
+  matched: 7
+  suspended: 4
+  quarantined: 1
+  expired: 1
