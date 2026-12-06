@@ -50,7 +50,7 @@ gate := result if {
 	}
 }
 
-gate_findings := (((((((((((((((validate_findings | g_closing_missing) | g_closing_stamps) | g_closing_shape) | g_ledger_missing) | g_ledger_stamps) | g_ledger_shape) | g_dataset_mismatch) | g_date_mismatch) | g_ledger_dataset_mismatch) | g_identity_breach) | g_suspended_mismatch) | g_quarantined_mismatch) | g_restatement_scope) | g_restatement_unknown) | g_entry_scope)
+gate_findings := ((((((((((((((validate_findings | g_closing_missing) | g_closing_stamps) | g_closing_shape) | g_ledger_missing) | g_ledger_stamps) | g_ledger_shape) | g_dataset_mismatch) | g_date_mismatch) | g_ledger_dataset_mismatch) | g_identity_breach) | g_suspended_mismatch) | g_quarantined_mismatch) | g_restatement_scope) | g_restatement_unknown) | g_entry_scope
 
 # --- findings: the closing record at the gate ---------------------------------
 
