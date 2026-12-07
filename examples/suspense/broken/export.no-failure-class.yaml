@@ -1,0 +1,77 @@
+# Suspense export — The Software Field Guide, issue #120.
+#
+# The deferred-matching chapter's first recorded document: the day's
+# unmatched rows as data. Every early row is stored verbatim with the
+# envelope as its only decoration — the failure class that classified
+# it, the retry count, the first-seen and last-attempted clocks, and
+# the TTL its class answers to — and the payload is never transformed
+# before storage, so retry rules can evolve without re-extracting
+# from source. The bad rows are already out: quarantine is the
+# contracts chapters' loop, entered with prejudice, and it stays a
+# separate list here — a row that sits in both lists is a routing
+# lie. The conformance gate joins this export against the daily
+# closing record (closing.yaml) and the resolution ledger
+# (ledger.yaml) by dataset and day: the board's numbers are not
+# believed until the export backs them. The validator is honest
+# about what it models: it judges the recorded export, never a live
+# database connection, and the TTL it enforces is the TTL the
+# envelope declares, not the platform's configuration.
+#
+# BROKEN VARIANT — the row webhook-4411 carries no failure class: a
+# suspension without its envelope's first fact is a row nobody can
+# route, re-attempt, or age. The validator refuses:
+# envelope/failure-class-required. Bites exactly once at validation;
+# at the gate the verdict is unreadable.
+#
+# The estate is seeded, after the chapter's worked example: the
+# wind-turbine OEM's remote monitoring program, one day of telemetry
+# ingestion — three rows held in suspense (two provider webhook
+# events waiting on their turbine's OS registry row, one SCADA log
+# line waiting on its master data) and one row already routed out as
+# poison. Example dates are chosen relative to the CI anchor date
+# 2026-10-20.
+
+dataset: monitoring.turbine-logs
+version: 1
+exportDate: 2026-10-20
+exportedOn: 2026-10-20
+
+# The early rows, each stored verbatim under its envelope: the
+# failure class that classified it, the retry count and the
+# first-seen/last-attempted clocks, and the TTL of its class — the
+# watermark decided with the business, past which the row must have
+# left suspense with its reason code, not kept queueing.
+suspense:
+  # A webhook event whose turbine's OS registry row has not arrived
+  # yet — the 2008 estate's cleanest instance, still early on day
+  # two of a fourteen-day watermark.
+  - row: webhook-4411
+    retryCount: 3
+    firstSeen: 2026-10-18
+    lastAttempted: 2026-10-20
+    ttlDays: 14
+  # A younger sibling of the same class: first seen yesterday, one
+  # sweep attempted, patient inside the same watermark.
+  - row: webhook-4417
+    failureClass: master-not-arrived
+    retryCount: 1
+    firstSeen: 2026-10-19
+    lastAttempted: 2026-10-20
+    ttlDays: 14
+  # A SCADA log line waiting on master data, given a longer
+  # watermark because plant networks route around outages and the
+  # master's batch schedule is nobody's guarantee.
+  - row: scada-log-2201
+    failureClass: master-not-arrived
+    retryCount: 5
+    firstSeen: 2026-10-16
+    lastAttempted: 2026-10-20
+    ttlDays: 21
+
+# The bad rows, parked on their way out — poison, not early, and
+# never also in suspense. Each names the failure class that
+# prejudged it and the day it was quarantined.
+quarantine:
+  - row: webhook-9902
+    failureClass: poison.schema-mismatch
+    quarantinedOn: 2026-10-20

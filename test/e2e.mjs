@@ -1,4 +1,4 @@
-// End-to-end smoke test: loads the nineteen policy.wasm builds and evaluates
+// End-to-end smoke test: loads the twenty policy.wasm builds and evaluates
 // them through the vendored @open-policy-agent/opa-wasm browser bundle
 // (the exact module the Pages playground imports). CI runs this after
 // `make build`; it fails loudly if the wasm build, the vendored bundle,
@@ -230,6 +230,7 @@ const brokerPolicy = await load('broker')
 const lifecyclePolicy = await load('lifecycle')
 const datacontractPolicy = await load('datacontract')
 const identityPolicy = await load('identity')
+const suspensePolicy = await load('suspense')
 
 const enclavePolicy = await load('enclave')
 const seamPolicy = await load('seam')
@@ -2060,5 +2061,131 @@ assert(
 	hasFinding(r, 'gate/rotation-overdue') && r.findings.length === 1 && r.valid === false && r.verdict === 'drifts',
 	'a rotation clock that ran out is refused in wasm',
 )
+
+// --- suspense ----------------------------------------------------------------
+//
+// Judged by the composed suspense/audit entrypoint — the control
+// renders consistent with one card per board number, and every
+// seeded drift is refused (a conformance gate, not an advisor: the
+// day's accounting is not believed until the export backs it, the
+// identity closes, and restatements spend recorded scope).
+
+const suspenseExport = {
+	dataset: 'monitoring.turbine-logs',
+	version: 1,
+	exportDate: '2026-10-20',
+	exportedOn: '2026-10-20',
+	suspense: [
+		{ row: 'webhook-4411', failureClass: 'master-not-arrived', retryCount: 3, firstSeen: '2026-10-18', lastAttempted: '2026-10-20', ttlDays: 14 },
+		{ row: 'webhook-4417', failureClass: 'master-not-arrived', retryCount: 1, firstSeen: '2026-10-19', lastAttempted: '2026-10-20', ttlDays: 14 },
+		{ row: 'scada-log-2201', failureClass: 'master-not-arrived', retryCount: 5, firstSeen: '2026-10-16', lastAttempted: '2026-10-20', ttlDays: 21 },
+	],
+	quarantine: [
+		{ row: 'webhook-9902', failureClass: 'poison.schema-mismatch', quarantinedOn: '2026-10-20' },
+	],
+}
+
+const closingRecord = {
+	dataset: 'monitoring.turbine-logs',
+	version: 1,
+	date: '2026-10-20',
+	owner: 'Monitoring team',
+	counts: { rowsIn: 12, matched: 7, suspended: 3, quarantined: 1, expired: 1 },
+}
+
+const resolutionLedger = {
+	dataset: 'monitoring.turbine-logs',
+	version: 1,
+	entries: [
+		{ entry: 'res-0001', row: 'webhook-4402', resolvedOn: '2026-10-17', scope: { keys: ['turbine-0307'], window: '2026-10-10', marts: ['os-configuration', 'availability-rollup'] } },
+		{ entry: 'res-0002', row: 'scada-log-2195', resolvedOn: '2026-10-19', scope: { keys: ['turbine-0122'], window: '2026-10-14', marts: ['availability-rollup'] } },
+	],
+	restatements: [
+		{ restatement: 'rest-0001', restatedOn: '2026-10-18', entries: ['res-0001'] },
+	],
+}
+
+const suspenseAudit = (extra) => suspensePolicy.evaluate({
+	export: suspenseExport,
+	closing: closingRecord,
+	ledger: resolutionLedger,
+	today,
+	exportFile: 'export.yaml',
+	closingFile: 'closing.yaml',
+	ledgerFile: 'ledger.yaml',
+	...extra,
+})[0].result
+
+r = suspenseAudit({})
+assert(
+	r.valid === true && r.findings.length === 0 && r.verdict === 'consistent' && r.cards.length === 5
+		&& r.cards.every((c) => c.verdict === 'consistent'),
+	'the suspense control passes the audit in wasm and renders the whole board consistent',
+)
+
+r = suspenseAudit({ export: { ...suspenseExport, suspense: suspenseExport.suspense.map((row) =>
+	row.row === 'webhook-4411' ? { ...row, failureClass: undefined } : row) } })
+assert(
+	hasFinding(r, 'envelope/failure-class-required') && r.findings.length === 1 && r.valid === false && r.verdict === 'unreadable',
+	'a row without its failure class is refused in wasm',
+)
+
+r = suspenseAudit({ export: { ...suspenseExport, suspense: suspenseExport.suspense.map((row) =>
+	row.row === 'scada-log-2201' ? { ...row, firstSeen: '2026-09-15' } : row) } })
+assert(
+	hasFinding(r, 'ttl/expired-still-suspended') && r.findings.length === 1 && r.valid === false && r.verdict === 'unreadable',
+	'a row past its watermark still waiting is refused in wasm',
+)
+
+r = suspenseAudit({ export: { ...suspenseExport, suspense: suspenseExport.suspense.map((row) =>
+	row.row === 'webhook-4417' ? { ...row, lastAttempted: '2026-10-18' } : row) } })
+assert(
+	hasFinding(r, 'envelope/clocks-inverted') && r.findings.length === 1 && r.valid === false && r.verdict === 'unreadable',
+	'an envelope whose clocks run backwards is refused in wasm',
+)
+
+r = suspenseAudit({ export: { ...suspenseExport, quarantine: [{ row: 'webhook-4411', failureClass: 'poison.schema-mismatch', quarantinedOn: '2026-10-20' }] } })
+assert(
+	hasFinding(r, 'suspense/quarantine-inside') && r.findings.length === 1 && r.valid === false && r.verdict === 'unreadable',
+	'a row in both the suspense and the quarantine lists is refused in wasm',
+)
+
+r = suspenseAudit({ closing: { ...closingRecord, counts: { ...closingRecord.counts, rowsIn: 13 } } })
+assert(
+	hasFinding(r, 'gate/identity-breach') && r.findings.length === 1 && r.valid === false && r.verdict === 'drifts',
+	'an identity that does not close is refused in wasm',
+)
+
+r = suspenseAudit({ closing: { ...closingRecord, counts: { ...closingRecord.counts, rowsIn: 13, suspended: 4 } } })
+assert(
+	hasFinding(r, 'gate/suspended-mismatch') && r.findings.length === 1 && r.valid === false && r.verdict === 'drifts',
+	'a suspended count the export does not carry is refused in wasm',
+)
+
+r = suspenseAudit({ ledger: { ...resolutionLedger, restatements: [{ restatement: 'rest-0001', restatedOn: '2026-10-18', entries: [] }] } })
+assert(
+	hasFinding(r, 'gate/restatement-unscoped') && r.findings.length === 1 && r.valid === false && r.verdict === 'drifts',
+	'a restatement with no ledger scope is refused in wasm',
+)
+
+r = suspenseAudit({ ledger: { ...resolutionLedger, restatements: [{ restatement: 'rest-0001', restatedOn: '2026-10-18', entries: ['res-0009'] }] } })
+assert(
+	hasFinding(r, 'gate/restatement-entry-unknown') && r.findings.length === 1 && r.valid === false && r.verdict === 'drifts',
+	'a restatement citing an entry the ledger never recorded is refused in wasm',
+)
+
+r = suspenseAudit({ ledger: { ...resolutionLedger, entries: resolutionLedger.entries.map((e) =>
+	e.entry === 'res-0002' ? { entry: 'res-0002', row: 'scada-log-2195', resolvedOn: '2026-10-19' } : e) } })
+assert(
+	hasFinding(r, 'gate/entry-scope-required') && r.findings.length === 1 && r.valid === false && r.verdict === 'drifts',
+	'a ledger entry that enabled nothing is refused in wasm',
+)
+
+r = suspenseAudit({ ledger: { ...resolutionLedger, dataset: 'billing.invoices' } })
+assert(
+	hasFinding(r, 'gate/ledger-dataset-mismatch') && r.findings.length === 1 && r.valid === false && r.verdict === 'drifts',
+	'a ledger for another dataset is refused in wasm',
+)
+
 
 console.log(process.exitCode ? 'e2e: FAILED' : 'e2e: all assertions passed')

@@ -1,0 +1,64 @@
+{
+	"$schema": "http://json-schema.org/draft-07/schema#",
+	"$id": "https://raw.githubusercontent.com/DevelApp-ai/software-field-guide-contracts/main/schemas/suspense-closing.schema.json",
+	"title": "Daily closing record",
+	"description": "The daily closing record, as defined in The Software Field Guide, issue #120: the reconciliation board's own numbers for one day — the rows received and the four outcomes they must account for. This schema mirrors the shape rules of the Rego validator (policies/suspense); the validator additionally enforces the semantic rules a JSON schema cannot — a real calendar date matching the export's day, and the drifts judged at the join: the reconciliation identity rows received = matched + suspended + quarantined + expired must close, and the suspended and quarantined counts must equal the export's two lists.",
+	"type": "object",
+	"required": ["dataset", "version", "date", "owner", "counts"],
+	"additionalProperties": true,
+	"properties": {
+		"dataset": {
+			"type": "string",
+			"minLength": 1,
+			"description": "The dataset the record closes. It must equal the export's dataset: a board and an export for different datasets cannot close each other's day."
+		},
+		"version": {
+			"type": "integer",
+			"minimum": 1,
+			"description": "Version of the record. A board nobody can pin is a report, not a record."
+		},
+		"date": {
+			"type": "string",
+			"pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$",
+			"description": "The day the record closes, YYYY-MM-DD. It must equal the export's exportDate: reconciliation runs per day, per source."
+		},
+		"owner": {
+			"type": "string",
+			"minLength": 1,
+			"description": "The team that answers for the day's accounting. The day the identity does not close is an incident, and an incident needs somebody to page."
+		},
+		"counts": {
+			"type": "object",
+			"description": "The board's five numbers: rows received on the left of the identity, the four outcomes on its right.",
+			"required": ["rowsIn", "matched", "suspended", "quarantined", "expired"],
+			"additionalProperties": true,
+			"properties": {
+				"rowsIn": {
+					"type": "integer",
+					"minimum": 0,
+					"description": "Whole number of rows received on the day — the identity's left side."
+				},
+				"matched": {
+					"type": "integer",
+					"minimum": 0,
+					"description": "Whole number of rows landed on the day, matched against their context."
+				},
+				"suspended": {
+					"type": "integer",
+					"minimum": 0,
+					"description": "Whole number of rows held in suspense. It must equal the export's suspense list: a row that never appears in the identity is exactly what quietly rots."
+				},
+				"quarantined": {
+					"type": "integer",
+					"minimum": 0,
+					"description": "Whole number of rows routed out as bad data. It must equal the export's quarantine list: bad data is an incident with a count, not a rumor."
+				},
+				"expired": {
+					"type": "integer",
+					"minimum": 0,
+					"description": "Whole number of rows past their watermark, parked with reason codes — the upstream scoreboard."
+				}
+			}
+		}
+	}
+}

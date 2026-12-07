@@ -1,0 +1,62 @@
+# Resolution ledger — The Software Field Guide, issue #120.
+#
+# The deferred-matching chapter's third recorded document: the
+# currency restatements spend. Each entry records a suspended row
+# that resolved, and the scope facts — which keys, which window,
+# which marts the incomplete state fed downstream — that make a
+# restatement's blast radius computable: restatement is scoped,
+# per the platform chapter's rebuild discipline, instead of a
+# blanket rerun behind which nobody can state what actually
+# changed. The entries' rows need not appear in the day's export:
+# a row resolved on an earlier day left suspense then, and the
+# ledger keeps its memory regardless; the conformance gate asks
+# the ledger for scope, not for a row join. A restatement that
+# cites no entries is unscoped and refused; a restatement that
+# cites an entry the ledger never recorded spends currency nobody
+# minted. The validator is honest about what it models: the
+# restatement scope it checks is the scope the ledger states, not
+# the rerun the platform actually executed.
+#
+# The ledger is seeded, after the chapter's worked example: the
+# wind-turbine OEM's remote monitoring program, two resolutions
+# from earlier days — each with its scope facts on file — and one
+# restatement that spent the first entry's scope. Example dates
+# are chosen relative to the CI anchor date 2026-10-20.
+
+dataset: monitoring.turbine-logs
+version: 1
+
+# The resolutions, one entry per suspended row that landed: the
+# entry's name (what a restatement cites), the row it resolved, the
+# day it resolved, and the scope facts that make the correction's
+# blast radius computable.
+entries:
+  # A webhook event that landed two days after its turbine's OS
+  # registry row did — the incomplete state fed the OS configuration
+  # view and the availability roll-up for one turbine over one
+  # window, and that is everything the restatement had to rebuild.
+  - entry: res-0001
+    row: webhook-4402
+    resolvedOn: 2026-10-17
+    scope:
+      keys: [turbine-0307]
+      window: 2026-10-10
+      marts: [os-configuration, availability-rollup]
+  # A SCADA log line that landed when its master data finally
+  # arrived — one turbine, one window, one mart to rebuild.
+  - entry: res-0002
+    row: scada-log-2195
+    resolvedOn: 2026-10-19
+    scope:
+      keys: [turbine-0122]
+      window: 2026-10-14
+      marts: [availability-rollup]
+
+# The restatements, recorded where the scope they spent lives:
+# each cites the ledger entries whose scope made its blast radius
+# computable, with the day it ran — a correction is dated like the
+# mistake.
+restatements:
+  - restatement: rest-0001
+    restatedOn: 2026-10-18
+    entries: [res-0001]
