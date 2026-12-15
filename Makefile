@@ -134,6 +134,18 @@
 #   make suspense-demo the done-when proof: a row past its watermark
 #                      and an identity that does not close caught
 #                      citing all three files (runs the whole demo)
+#   make check-trunk validate the branch inventory (its stamps, the
+#                      branches named and kinded once, the trunk
+#                      singular and protected, every merge placed
+#                      and dated on a declared lane)
+#                      [TRUNK_INVENTORY=...] [TODAY=...]
+#   make trunk-gate gate the trunk policy — the review window, the
+#                      risk matrix, and the promotion ledger —
+#                      against the inventory [TRUNK_INVENTORY=...
+#                      TRUNK_POLICY=...] [TODAY=...]
+#   make trunk-demo the done-when proof: an unearned release branch
+#                      and a direct trunk merge caught citing both
+#                      files (runs the whole demo)
 
 # Requirements: opa (v1.21+), jq, yq (v4). CI pins TODAY to an anchor date so
 # the examples stay valid; locally TODAY defaults to the current date.
@@ -185,6 +197,8 @@ IDENTITY_CATALOG ?= examples/identity/catalog.yaml
 SUSPENSE_EXPORT ?= examples/suspense/export.yaml
 SUSPENSE_CLOSING ?= examples/suspense/closing.yaml
 SUSPENSE_LEDGER ?= examples/suspense/ledger.yaml
+TRUNK_INVENTORY ?= examples/trunk/inventory.yaml
+TRUNK_POLICY ?= examples/trunk/policy.yaml
 
 .PHONY: fmt check test build site e2e \
 	check-enclave check-seam check-bundle check-authz \
@@ -205,6 +219,7 @@ SUSPENSE_LEDGER ?= examples/suspense/ledger.yaml
 	check-datacontract datacontract-gate datacontract-demo \
 	check-identity identity-gate identity-demo \
 	check-suspense suspense-gate suspense-demo \
+	check-trunk trunk-gate trunk-demo \
 	examples ci
 
 fmt:
@@ -279,6 +294,9 @@ build:
 	$(OPA) build -t wasm -e suspense/audit -o build/suspense.tar.gz policies
 	tar -xzf build/suspense.tar.gz -C build /policy.wasm
 	mv build/policy.wasm build/wasm/suspense.wasm
+	$(OPA) build -t wasm -e trunk/audit -o build/trunk.tar.gz policies
+	tar -xzf build/trunk.tar.gz -C build /policy.wasm
+	mv build/policy.wasm build/wasm/trunk.wasm
 
 site: build
 	rm -rf site-build
@@ -2160,6 +2178,163 @@ suspense-demo:
 	@echo "caught as expected: gate/ledger-dataset-mismatch — scope minted for somebody else's dataset is not evidence here"
 	@echo "--- suspense demo: all done-when proofs passed ---"
 
+# Validate the branch inventory alone — the branching chapter's
+# disciplines as checkable facts on one recorded document: every
+# branch named once and kinded honestly, the trunk singular and
+# protected, and every merge placed and dated on a declared lane.
+# It judges the recorded export, never the version-control service.
+check-trunk:
+	@test -f "$(TRUNK_INVENTORY)" || { echo "usage: make check-trunk [TRUNK_INVENTORY=...] [TODAY=YYYY-MM-DD]"; exit 2; }
+	@mkdir -p build
+	yq -o=json '.' '$(TRUNK_INVENTORY)' \
+		| jq -cs --arg today "$(TODAY)" --arg inventoryFile "$(TRUNK_INVENTORY)" '{inventory: .[0], today: $$today, inventoryFile: $$inventoryFile}' \
+		| $(OPA) eval -d policies -I 'data.trunk.validate' --format=pretty | tee build/check-trunk.json
+	@jq -e '.valid == true' build/check-trunk.json > /dev/null \
+		|| { echo "check-trunk: the branch inventory is not valid — findings above"; exit 1; }
+
+# Gate the repository's branches — the trunk and release-branch
+# conformance gate. Two recorded documents meet: the branch
+# inventory and the trunk policy. The review window must hold,
+# every release branch must be earned by the risk matrix,
+# promotions must be retired inside their clocks, and the trunk
+# must take merges only by pull request. A conformance gate, not
+# an advisor.
+trunk-gate:
+	@test -f "$(TRUNK_INVENTORY)" || { echo "usage: make trunk-gate [TRUNK_INVENTORY=... TRUNK_POLICY=...] [TODAY=YYYY-MM-DD]"; exit 2; }
+	@mkdir -p build
+	yq -o=json '.' '$(TRUNK_INVENTORY)' '$(TRUNK_POLICY)' \
+		| jq -cs --arg today "$(TODAY)" --arg inventoryFile "$(TRUNK_INVENTORY)" --arg policyFile "$(TRUNK_POLICY)" \
+			'{inventory: .[0], policy: .[1], today: $$today, inventoryFile: $$inventoryFile, policyFile: $$policyFile}' \
+		| $(OPA) eval -d policies -I 'data.trunk.gate' --format=pretty | tee build/trunk-gate.json
+	@jq -e '.valid == true' build/trunk-gate.json > /dev/null \
+		|| { echo "trunk-gate: the repository's branches are not in conformance — findings above"; exit 1; }
+
+# The done-when proof for book issue #121: the trunk and
+# release-branch conformance gate refuses. Runs the control pair
+# end to end, then proves every broken variant bites exactly once
+# with its named rule — three at validation, six at the join — and
+# that each bite renders its verdict honestly.
+trunk-demo:
+	@echo "--- 1. the branch inventory validates ---"
+	@$(MAKE) check-trunk TODAY=$(ANCHOR_TODAY)
+	@echo "--- 2. the control passes the gate and renders consistent ---"
+	@$(MAKE) trunk-gate TODAY=$(ANCHOR_TODAY)
+	@grep -q '"verdict": "consistent"' build/trunk-gate.json \
+		|| { echo "FAIL: the control gate did not render the consistent verdict"; cat build/trunk-gate.json; exit 1; }
+	@jq -e '.cards | length == 5' build/trunk-gate.json > /dev/null \
+		|| { echo "FAIL: the control did not render one card per branch"; cat build/trunk-gate.json; exit 1; }
+	@echo "control verdict: consistent — the whole board says so, one card per branch"
+	@echo "--- 3. a branch with a fourth kind is caught at validation ---"
+	@if $(MAKE) check-trunk TRUNK_INVENTORY=examples/trunk/broken/inventory.kind-unknown.yaml TODAY=$(ANCHOR_TODAY) > build/trunk-kind.txt 2>&1; \
+		then echo "FAIL: the four-kind branch passed validation"; cat build/trunk-kind.txt; exit 1; \
+		else grep -q 'branch/kind-unknown' build/trunk-kind.txt \
+			|| { echo "FAIL: the validator failed without the kind rule"; cat build/trunk-kind.txt; exit 1; }; \
+		fi
+	@test $$(jq '[.findings[] | select(.severity == "error")] | length' build/check-trunk.json) -eq 1 \
+		|| { echo "FAIL: the variant must bite exactly once"; cat build/trunk-kind.txt; exit 1; }
+	@grep -q 'feature/checkout-refactor' build/trunk-kind.txt \
+		|| { echo "FAIL: the finding does not name the branch that grew a fourth kind"; cat build/trunk-kind.txt; exit 1; }
+	@echo "caught as expected: branch/kind-unknown naming feature/checkout-refactor — a taxonomy nobody agreed to"
+	@echo "--- 4. an unprotected trunk is caught at validation ---"
+	@if $(MAKE) check-trunk TRUNK_INVENTORY=examples/trunk/broken/inventory.trunk-unprotected.yaml TODAY=$(ANCHOR_TODAY) > build/trunk-unprotected.txt 2>&1; \
+		then echo "FAIL: the unprotected trunk passed validation"; cat build/trunk-unprotected.txt; exit 1; \
+		else grep -q 'trunk/protected-required' build/trunk-unprotected.txt \
+			|| { echo "FAIL: the validator failed without the trunk-protection rule"; cat build/trunk-unprotected.txt; exit 1; }; \
+		fi
+	@test $$(jq '[.findings[] | select(.severity == "error")] | length' build/check-trunk.json) -eq 1 \
+		|| { echo "FAIL: the variant must bite exactly once"; cat build/trunk-unprotected.txt; exit 1; }
+	@grep -q 'the trunk' build/trunk-unprotected.txt \
+		|| { echo "FAIL: the finding does not name the unprotected trunk"; cat build/trunk-unprotected.txt; exit 1; }
+	@echo "caught as expected: trunk/protected-required — a merge button nobody has to argue with"
+	@echo "--- 5. a repository without its trunk is caught at validation ---"
+	@if $(MAKE) check-trunk TRUNK_INVENTORY=examples/trunk/broken/inventory.no-trunk.yaml TODAY=$(ANCHOR_TODAY) > build/trunk-no-trunk.txt 2>&1; \
+		then echo "FAIL: the trunkless inventory passed validation"; cat build/trunk-no-trunk.txt; exit 1; \
+		else grep -q 'trunk/required-one' build/trunk-no-trunk.txt \
+			|| { echo "FAIL: the validator failed without the trunk-cardinality rule"; cat build/trunk-no-trunk.txt; exit 1; }; \
+		fi
+	@test $$(jq '[.findings[] | select(.severity == "error")] | length' build/check-trunk.json) -eq 1 \
+		|| { echo "FAIL: the variant must bite exactly once"; cat build/trunk-no-trunk.txt; exit 1; }
+	@echo "caught as expected: trunk/required-one — a topology with no spine"
+	@echo "--- 6. an unearned release branch is caught at the join ---"
+	@if $(MAKE) trunk-gate TRUNK_INVENTORY=examples/trunk/broken/inventory.release-unearned.yaml TODAY=$(ANCHOR_TODAY) > build/trunk-unearned.txt 2>&1; \
+		then echo "FAIL: the unearned release branch passed the gate"; cat build/trunk-unearned.txt; exit 1; \
+		else grep -q 'gate/release-unearned' build/trunk-unearned.txt \
+			|| { echo "FAIL: the gate failed without the unearned rule"; cat build/trunk-unearned.txt; exit 1; }; \
+		fi
+	@jq -e '[.findings[]] | length == 1' build/trunk-gate.json > /dev/null \
+		|| { echo "FAIL: the variant must bite exactly once"; cat build/trunk-gate.json; exit 1; }
+	@grep -q '"verdict": "drifts"' build/trunk-gate.json \
+		|| { echo "FAIL: the gate did not render the drifts verdict"; cat build/trunk-gate.json; exit 1; }
+	@grep -q 'release/2026.12' build/trunk-unearned.txt \
+		|| { echo "FAIL: the finding does not name the unearned release branch"; cat build/trunk-unearned.txt; exit 1; }
+	@echo "caught as expected: gate/release-unearned naming release/2026.12 — a decision on file, not a cut on a whim"
+	@echo "--- 7. a promoted release branch alive past its clock is caught at the join ---"
+	@if $(MAKE) trunk-gate TRUNK_INVENTORY=examples/trunk/broken/inventory.release-past-retirement.yaml TODAY=$(ANCHOR_TODAY) > build/trunk-past-retirement.txt 2>&1; \
+		then echo "FAIL: the overdue release branch passed the gate"; cat build/trunk-past-retirement.txt; exit 1; \
+		else grep -q 'gate/release-past-retirement' build/trunk-past-retirement.txt \
+			|| { echo "FAIL: the gate failed without the retirement rule"; cat build/trunk-past-retirement.txt; exit 1; }; \
+		fi
+	@jq -e '[.findings[]] | length == 1' build/trunk-gate.json > /dev/null \
+		|| { echo "FAIL: the variant must bite exactly once"; cat build/trunk-gate.json; exit 1; }
+	@grep -q '"verdict": "drifts"' build/trunk-gate.json \
+		|| { echo "FAIL: the gate did not render the drifts verdict"; cat build/trunk-gate.json; exit 1; }
+	@grep -q 'release/2026.10' build/trunk-past-retirement.txt \
+		|| { echo "FAIL: the finding does not name the overdue release branch"; cat build/trunk-past-retirement.txt; exit 1; }
+	@echo "caught as expected: gate/release-past-retirement naming release/2026.10 — the window closed, the branch stays"
+	@echo "--- 8. a review branch that outlived its window is caught at the join ---"
+	@if $(MAKE) trunk-gate TRUNK_INVENTORY=examples/trunk/broken/inventory.review-branch-aging.yaml TODAY=$(ANCHOR_TODAY) > build/trunk-aging.txt 2>&1; \
+		then echo "FAIL: the aging review branch passed the gate"; cat build/trunk-aging.txt; exit 1; \
+		else grep -q 'gate/review-branch-aging' build/trunk-aging.txt \
+			|| { echo "FAIL: the gate failed without the aging rule"; cat build/trunk-aging.txt; exit 1; }; \
+		fi
+	@jq -e '[.findings[]] | length == 1' build/trunk-gate.json > /dev/null \
+		|| { echo "FAIL: the variant must bite exactly once"; cat build/trunk-gate.json; exit 1; }
+	@grep -q '"verdict": "drifts"' build/trunk-gate.json \
+		|| { echo "FAIL: the gate did not render the drifts verdict"; cat build/trunk-gate.json; exit 1; }
+	@grep -q 'feature/invoice-attachments' build/trunk-aging.txt \
+		|| { echo "FAIL: the finding does not name the aging review branch"; cat build/trunk-aging.txt; exit 1; }
+	@echo "caught as expected: gate/review-branch-aging naming feature/invoice-attachments — a de facto trunk"
+	@echo "--- 9. a direct merge onto the trunk is caught at the join ---"
+	@if $(MAKE) trunk-gate TRUNK_INVENTORY=examples/trunk/broken/inventory.trunk-direct-merge.yaml TODAY=$(ANCHOR_TODAY) > build/trunk-direct.txt 2>&1; \
+		then echo "FAIL: the direct trunk merge passed the gate"; cat build/trunk-direct.txt; exit 1; \
+		else grep -q 'gate/trunk-merge-direct' build/trunk-direct.txt \
+			|| { echo "FAIL: the gate failed without the direct-merge rule"; cat build/trunk-direct.txt; exit 1; }; \
+		fi
+	@jq -e '[.findings[]] | length == 1' build/trunk-gate.json > /dev/null \
+		|| { echo "FAIL: the variant must bite exactly once"; cat build/trunk-gate.json; exit 1; }
+	@grep -q '"verdict": "drifts"' build/trunk-gate.json \
+		|| { echo "FAIL: the gate did not render the drifts verdict"; cat build/trunk-gate.json; exit 1; }
+	@grep -q 'm-0355' build/trunk-direct.txt \
+		|| { echo "FAIL: the finding does not name the merge that skipped the lane"; cat build/trunk-direct.txt; exit 1; }
+	@echo "caught as expected: gate/trunk-merge-direct naming m-0355 — history without an identity"
+	@echo "--- 10. a merge onto a retired branch is caught at the join ---"
+	@if $(MAKE) trunk-gate TRUNK_INVENTORY=examples/trunk/broken/inventory.retired-branch-merge.yaml TODAY=$(ANCHOR_TODAY) > build/trunk-retired-merge.txt 2>&1; \
+		then echo "FAIL: the retired-branch merge passed the gate"; cat build/trunk-retired-merge.txt; exit 1; \
+		else grep -q 'gate/merge-onto-retired' build/trunk-retired-merge.txt \
+			|| { echo "FAIL: the gate failed without the retired-merge rule"; cat build/trunk-retired-merge.txt; exit 1; }; \
+		fi
+	@jq -e '[.findings[]] | length == 1' build/trunk-gate.json > /dev/null \
+		|| { echo "FAIL: the variant must bite exactly once"; cat build/trunk-gate.json; exit 1; }
+	@grep -q '"verdict": "drifts"' build/trunk-gate.json \
+		|| { echo "FAIL: the gate did not render the drifts verdict"; cat build/trunk-gate.json; exit 1; }
+	@grep -q 'm-0356' build/trunk-retired-merge.txt \
+		|| { echo "FAIL: the finding does not name the merge that landed after retirement"; cat build/trunk-retired-merge.txt; exit 1; }
+	@echo "caught as expected: gate/merge-onto-retired naming m-0356 — history being edited"
+	@echo "--- 11. a promotion for a branch that never existed is caught at the join ---"
+	@if $(MAKE) trunk-gate TRUNK_POLICY=examples/trunk/broken/policy.promotion-unknown.yaml TODAY=$(ANCHOR_TODAY) > build/trunk-promotion.txt 2>&1; \
+		then echo "FAIL: the phantom promotion passed the gate"; cat build/trunk-promotion.txt; exit 1; \
+		else grep -q 'gate/promotion-release-unknown' build/trunk-promotion.txt \
+			|| { echo "FAIL: the gate failed without the promotion rule"; cat build/trunk-promotion.txt; exit 1; }; \
+		fi
+	@jq -e '[.findings[]] | length == 1' build/trunk-gate.json > /dev/null \
+		|| { echo "FAIL: the variant must bite exactly once"; cat build/trunk-gate.json; exit 1; }
+	@grep -q '"verdict": "drifts"' build/trunk-gate.json \
+		|| { echo "FAIL: the gate did not render the drifts verdict"; cat build/trunk-gate.json; exit 1; }
+	@grep -q 'release/2026.09' build/trunk-promotion.txt \
+		|| { echo "FAIL: the finding does not name the release nobody carried"; cat build/trunk-promotion.txt; exit 1; }
+	@echo "caught as expected: gate/promotion-release-unknown naming release/2026.09 — currency nobody minted"
+	@echo "--- trunk demo: all done-when proofs passed ---"
+
 # Validate every shipped example against the CI anchor date.
 examples:
 	$(MAKE) check-enclave FILE=examples/enclaves/checkout.yaml TODAY=$(ANCHOR_TODAY)
@@ -2200,7 +2375,9 @@ examples:
 	$(MAKE) identity-gate TODAY=$(ANCHOR_TODAY)
 	$(MAKE) check-suspense TODAY=$(ANCHOR_TODAY)
 	$(MAKE) suspense-gate TODAY=$(ANCHOR_TODAY)
+	$(MAKE) check-trunk TODAY=$(ANCHOR_TODAY)
+	$(MAKE) trunk-gate TODAY=$(ANCHOR_TODAY)
 
 # Everything CI runs, in order.
-ci: check test examples e2e obs-demo alerts-demo actions-demo erasure-demo segment-demo ingress-demo citizen-demo component-demo matrix-demo policy-demo compliance-demo broker-demo lifecycle-demo datacontract-demo identity-demo suspense-demo
+ci: check test examples e2e obs-demo alerts-demo actions-demo erasure-demo segment-demo ingress-demo citizen-demo component-demo matrix-demo policy-demo compliance-demo broker-demo lifecycle-demo datacontract-demo identity-demo suspense-demo trunk-demo
 	$(OPA) fmt --fail -l policies
