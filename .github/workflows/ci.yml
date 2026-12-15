@@ -11,8 +11,6 @@ on:
 # builds the playground and deploys it through the official Pages actions.
 permissions:
   contents: read
-  pull-requests: write
-  actions: read
   pages: write
   id-token: write
 
@@ -120,23 +118,6 @@ jobs:
         uses: actions/upload-pages-artifact@v5
         with:
           path: site-build
-
-      - name: CI debug dump
-        if: failure()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          {
-            echo '### CI debug dump (temporary diagnostic step)'
-            echo '#### run list for this branch'
-            echo '```'
-            gh run list --branch "$GITHUB_REF_NAME" --limit 6 --json databaseId,conclusion,status,displayTitle,name 2>&1 || true
-            echo '```'
-            echo '#### failed-step log of run 49627403420 (tail 300)'
-            echo '```'
-            gh run view 49627403420 --log-failed 2>&1 | tail -300 || true
-            echo '```'
-          } | gh pr comment "${{ github.event.pull_request.number }}" --body-file - || true
 
   deploy:
     name: Deploy playground to GitHub Pages
