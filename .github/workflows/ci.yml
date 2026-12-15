@@ -127,17 +127,13 @@ jobs:
         run: |
           {
             echo '### CI debug dump (temporary diagnostic step)'
-            echo '#### opa fmt -l policies'
+            echo '#### failed steps in this attempt'
             echo '```'
-            opa fmt -l policies || true
+            gh api "/repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/attempts/${GITHUB_RUN_ATTEMPT}/jobs" --jq '.jobs[] | .steps[] | select(.conclusion == "failure") | .name' || true
             echo '```'
-            echo '#### opa fmt --diff policies (first 300 lines)'
+            echo '#### failed step log (tail 250)'
             echo '```'
-            opa fmt --diff policies 2>&1 | head -300 || true
-            echo '```'
-            echo '#### opa test policies (tail)'
-            echo '```'
-            opa test policies 2>&1 | tail -80 || true
+            gh run view "$GITHUB_RUN_ID" --log-failed 2>&1 | tail -250 || true
             echo '```'
           } | gh pr comment "${{ github.event.pull_request.number }}" --body-file - || true
 
