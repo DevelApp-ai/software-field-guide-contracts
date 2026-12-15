@@ -19,6 +19,7 @@ And it implements the **component lifecycle evidence gate** from [book issue #10
 And it implements the **data contract conformance validator** from [book issue #106](https://github.com/DevelApp-ai/software-field-guide/issues/106): the data contract as data — the dataset it speaks for, the schema that binds it, the freshness SLA and quality thresholds it promises, the owner and the consumers who rely on it, the checks that enforce it in CI, and the change methodology the consumers negotiate against — judged first alone, then against its enforcement record. An unenforced contract, a freshness clause with no SLA, an unversioned promise: refused before the record is even read. And the record is held to the contract: evidence for a dataset the contract never names, a declared check that never ran, a run of a check nobody declared: all refused — a conformance gate, not an advisor, and the contract is not believed until the enforcement record backs it. The validator is honest about what it models: it checks the contract's own completeness — every clause present, internally consistent, and datable — not that enforcement actually ran while CI was trusted, and not that the schema matches the data.
 And it implements the **identity and secrets scope gate** from [book issue #108](https://github.com/DevelApp-ai/software-field-guide/issues/108): the platform's identities and secrets as data — an identity manifest declaring every app that runs with a credential in hand and the secrets it references, each reference narrowed to one scope and dated, and a secrets catalog that is the platform's word for which secrets exist, the scope each grants, the rotation clock each must answer to, and the identities admitted as consumers. Deny-by-default: a reference the catalog cannot vouch for, an identity the catalog never admitted, a scope the catalog never wrote, and a rotation clock that ran out — or no rotation clock at all — are all refused, not advised, and the manifest is not believed until the catalog vouches for every reference. Scope minimality is the manifest's own clause: a wildcard scope never survives validation.
 And it implements the **reconciliation and suspense ledger gate** from [book issue #120](https://github.com/DevelApp-ai/software-field-guide/issues/120): the deferred-matching chapter's disciplines as checkable facts on three recorded documents — the suspense export (the day's unmatched rows as data, each early row stored verbatim under its envelope: the failure class that classified it, the retry count, the first-seen and last-attempted clocks, and the TTL its class answers to; the bad rows already parked out as quarantine, a separate list), the daily closing record (the board's own numbers: the rows received and the four outcomes they must account for), and the resolution ledger (the currency restatements spend: entries recording resolved rows with the scope facts that make a correction's blast radius computable). The watermark is enforced — a row past its TTL must have left suspense, not kept queueing — quarantine stays separated from suspense, and at the gate the reconciliation identity must close: rows received = matched + suspended + quarantined + expired, with the unaccounted difference named. The day's accounting is not believed until the export backs it.
+And it implements the **trunk and release-branch conformance gate** from [book issue #121](https://github.com/DevelApp-ai/software-field-guide/issues/121): the branching-strategy chapter’s disciplines as checkable facts on two recorded documents — the branch inventory (the repository’s topology as data: every branch with its kind — trunk, release, or review — the branch it was cut from, its created and activity clocks, its protection flag, and its retirement date; every merge the history keeps with its identity, its target, its day, and the lane it rode) and the trunk policy (the review window declared for review branches, the release risk matrix that earns a release branch, and the promotion ledger that starts each retirement clock). The trunk disciplines are enforced first — a repository without its single protected trunk, a branch with a fourth kind, a merge onto a retired branch — and then the repository is held to its policy: a release branch no risk-matrix row earns, a promotion alive past its retirement clock, a review branch older than the declared window, a direct merge onto the trunk, a promotion for a release nobody carried: all refused. The repository’s branches are not believed until the policy says so.
 Everything is [Open Policy Agent](https://www.openpolicyagent.org/) Rego, compiled from the same source:
 
 | Entry point | Judges | Input |
@@ -79,10 +80,13 @@ Everything is [Open Policy Agent](https://www.openpolicyagent.org/) Rego, compil
 | `suspense/validate` | one suspense export alone | `{"export": {...}, "today": "YYYY-MM-DD"}` |
 | `suspense/gate` | the closing record and the resolution ledger against the export | `{"export": {...}, "closing": {...}, "ledger": {...}, "today": "YYYY-MM-DD"}` |
 | `suspense/audit` | all of it at once — one verdict, the board cards | the superset of the above |
+| `trunk/validate` | one branch inventory alone | `{"inventory": {...}, "today": "YYYY-MM-DD"}` |
+| `trunk/gate` | the trunk policy against the branch inventory | `{"inventory": {...}, "policy": {...}, "today": "YYYY-MM-DD"}` |
+| `trunk/audit` | all of it at once — one verdict, the branch cards | the superset of the above |
 
 The same policies run in CI (native OPA), on the command line, and in the browser playground (compiled to WebAssembly) — one source of truth, no drift between what CI accepts and what the playground says.
 
-Status: **v1.3** — the estate/seam formats, the authorization compiler, the observability linter, the action scope validator, the alert-to-record gate, the deletion evidence validator, the segment render-consistency gate, the ingress hardening conformance validator, the citizen spec-rails conformance linter, the component package conformance validator, the render-matrix consistency gate, the policy-component validation gate, the compliance controls-as-data gate, the supply-chain IAM-broker scope gate, the component lifecycle evidence gate, the data contract conformance validator, the identity and secrets scope gate, and the reconciliation and suspense ledger gate work; thresholds and rule names may still sharpen as the book’s companion tools grow (see the book’s issue #53 roadmap).
+Status: **v1.4** — the estate/seam formats, the authorization compiler, the observability linter, the action scope validator, the alert-to-record gate, the deletion evidence validator, the segment render-consistency gate, the ingress hardening conformance validator, the citizen spec-rails conformance linter, the component package conformance validator, the render-matrix consistency gate, the policy-component validation gate, the compliance controls-as-data gate, the supply-chain IAM-broker scope gate, the component lifecycle evidence gate, the data contract conformance validator, the identity and secrets scope gate, the reconciliation and suspense ledger gate, and the trunk and release-branch conformance gate work; thresholds and rule names may still sharpen as the book’s companion tools grow (see the book’s issue #53 roadmap).
 
 ## The contracts
 
@@ -1386,6 +1390,133 @@ make suspense-demo
 #      else's dataset is not evidence here
 ```
 
+## The trunk and release-branch conformance gate
+
+The branching-strategy chapter's YAML makes the repository's branch topology and its trunk policy data, across two recorded documents. The **branch inventory** carries the topology as data: every branch with its kind — trunk, release, or review, no fourth — the branch it was cut from (recorded history: the base may be long deleted, but the cut stays a fact), its created and last-activity clocks, its protection flag, and, once a release branch retires, its retirement day; every merge the history keeps with its identity, the branch it landed on, the branch it came from, the day it landed, and the lane it rode. The **trunk policy** carries the platform's declared word: the review window that bounds how long a review branch may live, the release risk matrix that earns each release branch — a release branch is a decision, not a cut on a whim — and the promotion ledger that starts each retirement clock the day a release is promoted. A repository without its single protected trunk, a branch with a fourth kind, a merge onto a retired branch: refused before the join. Then the repository is held to its policy: a release branch no risk-matrix row earns, a promotion alive past its retirement clock, a review branch older than the declared window, a direct merge onto the trunk, a promotion for a release nobody carried: all refused — the repository's branches are not believed until the policy says so.
+
+```yaml
+# inventory.yaml — the repository's branches and the merges its history keeps
+repository: storefront/platform
+version: 1
+exportedOn: 2026-10-20          # the day it was cut
+
+branches:                       # one row per branch, kinded honestly
+  - branch: main                # the trunk: singular and protected
+    kind: trunk
+    createdOn: 2025-03-01
+    lastActivityOn: 2026-10-20
+    protected: true
+  - branch: feature/checkout-refactor
+    kind: review                # cut yesterday, inside its window
+    base: main
+    createdOn: 2026-10-18
+    lastActivityOn: 2026-10-20
+    protected: false
+  - branch: feature/invoice-attachments
+    kind: review                # four days old and still inside the window
+    base: main
+    createdOn: 2026-10-16
+    lastActivityOn: 2026-10-19
+    protected: false
+  - branch: release/2026.11     # the living release branch, awaiting promotion
+    kind: release
+    base: main
+    createdOn: 2026-10-12
+    lastActivityOn: 2026-10-19
+    protected: true
+  - branch: release/2026.10     # promoted and retired exactly on time
+    kind: release
+    base: main
+    createdOn: 2026-09-10
+    lastActivityOn: 2026-10-04
+    protected: true
+    retiredOn: 2026-10-05
+
+merges:                         # the history the gate judges merges against
+  - merge: m-0338               # by pull request — the identity a reviewer can pull up
+    into: main
+    from: feature/order-export  # deleted branches keep their names in history
+    mergedOn: 2026-10-17
+    via: pull-request
+    pr: 8841
+  - merge: m-0350               # a cut-forward onto the living release branch
+    into: release/2026.11
+    from: main
+    mergedOn: 2026-10-18
+    via: pull-request
+    pr: 8872
+```
+
+```yaml
+# policy.yaml — the platform's declared word on its branches
+repository: storefront/platform
+version: 1
+reviewedOn: 2026-10-15
+owner: Platform team
+
+reviewWindowDays: 14            # a review branch must land inside it
+
+releaseRiskMatrix:              # one row per release the platform considered
+  - release: release/2026.11
+    risk: medium
+    decision: release-branch-earned
+    reviewedOn: 2026-10-11
+  - release: release/2026.10
+    risk: low
+    decision: release-branch-earned
+    reviewedOn: 2026-09-08
+
+promotionLedger:                # the retirement clock starts on promotion
+  - release: release/2026.10
+    promotedOn: 2026-10-03
+    retireWithinDays: 2
+```
+
+### What the gate enforces and proofs
+
+- **Loud validation of the inventory alone** (`trunk/validate`): the stamps — a version, a repository, the day it was cut, neither invalid nor after today (`inventory/*`), the branches and the merges as arrays of objects (`inventory/*`), every branch named and named once (`branch/required`, `branch/duplicate`), and each branch honest in itself — a known kind (`branch/kind-unknown`), a base recorded for release and review branches (`branch/base-required`), a boolean protection flag (`branch/protected-required`), created and last-activity clocks that are real, do not run backwards, and do not report the future (`branch/created-on-invalid`, `branch/activity-on-invalid`, `branch/clocks-inverted`, `branch/activity-in-future`), and a retirement day that is real and not before the branch's creation (`branch/retired-on-invalid`, `branch/retired-before-created`) — the trunk exactly one (`trunk/required-one`) and protected (`trunk/protected-required`), every merge named and named once (`merge/required`, `merge/duplicate`), landing on a branch the inventory carries (`merge/into-required`, `merge/into-unknown`), from a recorded source (`merge/from-required`), in a known lane (`merge/via-unknown`), on a real day that is not the future (`merge/merged-on-invalid`, `merge/merged-in-future`), with its PR number when it rode a pull request (`merge/pr-required`), and not before the branch it landed on existed (`merge/before-branch`).
+- **The preconditions** (`trunk/gate`): the policy must be readable before the join is asked — the policy present, stamped, dated, and owned (`policy/*`), its review window a positive whole number (`policy/review-window-invalid`), the risk matrix and the promotion ledger arrays of objects (`matrix/*`, `ledger/*`), each row complete and dated, and each release named once (`matrix/release-duplicate`, `ledger/release-duplicate`).
+- **The joins** (`trunk/gate`): the documents must speak for the same repository — `gate/repository-mismatch`.
+- **The named drifts** (`trunk/gate`, severity `error` — the gate refuses, `valid: false`, verdict `drifts`): a release branch no risk-matrix row earns (`gate/release-unearned`), a promotion alive past its retirement clock (`gate/release-past-retirement`), a review branch older than the declared window (`gate/review-branch-aging`), a direct merge onto the trunk (`gate/trunk-merge-direct`), a merge onto a retired branch (`gate/merge-onto-retired`), and a promotion for a release nobody carried (`gate/promotion-release-unknown`).
+- **The honest non-finding** (`trunk/gate`): a matrix row for a release the inventory does not carry is a decision on file, not a drift — the gate pins this by test, because availability is not a failure.
+- **The cards** (`trunk/gate`): one card per inventory branch — trunk, review, or release — verdict by the join, so the whole topology renders in the playground; an inventory the gate cannot read renders no cards, honestly.
+- **One audit** (`trunk/audit`): the composed entrypoint for CI and the playground — one verdict, one findings list, and the branch cards alongside. The composed union deduplicates shared conditions, so an inventory stamped wrong reports once, whichever lens caught it.
+
+The done-when proof from book issue #121 runs as a single target:
+
+```sh
+make trunk-demo
+# → 1. the branch inventory validates
+#   2. the control passes the gate and renders consistent
+#      control verdict: consistent — the whole board says so, one card per branch
+#   3. a branch with a fourth kind is caught at validation:
+#      caught as expected: branch/kind-unknown naming feature/checkout-refactor —
+#      a taxonomy nobody agreed to
+#   4. an unprotected trunk is caught at validation:
+#      caught as expected: trunk/protected-required — a merge button nobody has
+#      to argue with
+#   5. a repository without its trunk is caught at validation:
+#      caught as expected: trunk/required-one — a topology with no spine
+#   6. an unearned release branch is caught at the join:
+#      caught as expected: gate/release-unearned naming release/2026.12 —
+#      a decision on file, not a cut on a whim
+#   7. a promotion alive past its retirement clock is caught at the join:
+#      caught as expected: gate/release-past-retirement naming release/2026.10 —
+#      the window closed, the branch stays
+#   8. a review branch older than the declared window is caught at the join:
+#      caught as expected: gate/review-branch-aging naming
+#      feature/invoice-attachments — a de facto trunk
+#   9. a direct merge onto the trunk is caught at the join:
+#      caught as expected: gate/trunk-merge-direct naming m-0355 — history
+#      without an identity
+#  10. a merge onto a retired branch is caught at the join:
+#      caught as expected: gate/merge-onto-retired naming m-0356 — history
+#      being edited
+#  11. a promotion for a release nobody carried is caught at the join:
+#      caught as expected: gate/promotion-release-unknown naming release/2026.09 —
+#      currency nobody minted
+```
+
 ## Command line
 
 Requirements: [OPA](https://www.openpolicyagent.org/docs/) v1.21+, [yq](https://github.com/mikefarah/yq) v4, [jq](https://jqlang.github.io/jq/).
@@ -1428,6 +1559,8 @@ make check-identity TODAY=2026-10-20          # the identity manifest alone
 make identity-gate TODAY=2026-10-20           # the secrets catalog against the manifest
 make check-suspense TODAY=2026-10-20          # the suspense export alone
 make suspense-gate  TODAY=2026-10-20          # the closing record and the ledger against the export
+make check-trunk TODAY=2026-10-20          # the branch inventory alone
+make trunk-gate  TODAY=2026-10-20          # the trunk policy against the branch inventory
 ```
 
 `TODAY` defaults to the current date. `make examples` validates everything in [examples/](examples/) against the pinned anchor date `2026-10-20` so CI stays deterministic. Every `check-*` and `obs-*` target exits non-zero when the verdict is invalid — safe for CI and pre-commit hooks; the findings print above the failure line. To validate an estate split across directories, paste the JSON form directly:
@@ -1438,7 +1571,7 @@ opa eval -d policies -I 'data.estate.cross.validate' < bundle.json
 
 ## Playground
 
-The browser playground validates contracts and explains authorization decisions entirely client-side — the Rego is compiled to WebAssembly and evaluated in your browser; nothing is uploaded. The **Authz explainer** tab answers a request against a policy set and renders the decision trace: every rule considered, the criterion each non-firing rule failed on, and the rule that decided. The **Obs linter** tab runs the whole observability audit — contracts, scan, and metrics export — and renders the findings plus the per-metric cardinality arithmetic. The **Alert gate** tab runs the alerting contract and the incident register together and renders the findings plus the linkage map — one row per fired alert, each showing the record it landed in or NO RECORD. The **Action scope** tab gates an agent manifest against the action registry and renders the findings plus the per-agent scoping: what each agent may do, at which stage. The **Erasure gate** tab judges a right-to-be-forgotten case against the DEK registry and renders the verdict — forgotten, pending, honest, or incomplete — plus one row per inventory store: swept, expired, pending, or unswept. The **Segment gate** tab gates fabric renders, flow evidence, and a promotion PR against the segment contract and renders the verdict — consistent, review, or inconsistent — plus one card per contract rule: consistent, audit, mismatched, missing, or dead. The **Ingress gate** tab gates a drill record against the ingress posture case and renders the verdict — hardened, review, or exposed — plus the posture cards: one per judged item across the six areas, each with the record that resolved it. The **Citizen gate** tab gates the app's spec and the platform guardrail registry against the citizen app manifest and renders the verdict — aligned, advises changes, or unreadable — plus the advice cards: one per judged item across the four areas, aligned or advises, because the gate is an advisor, not a blocker. The **Component gate** tab gates a component package manifest against the component registry and renders the verdict — consistent, drifts, or unreadable — plus the conformance cards: one for the package registration, one per pinned dependency, because the package does not ship until every drift is fixed. The **Matrix gate** tab gates every fabric's rendered copy of the package against the component package manifest and renders the verdict — consistent, drifts, or unreadable — plus the fabric cards: one per declared fabric, because the renders are not believed until every fabric agrees. The **Policy gate** tab gates the package manifest's policy bindings against the policy component catalog and renders the verdict — consistent, drifts, or unreadable — plus the policy cards: one per bound policy, because the same catalog backs many packages and no row is a drift by inventory. The **Compliance gate** tab gates the requirements catalog against the controls manifest — evidence sources, controls, and their review clocks — and renders the verdict — consistent, drifts, or unreadable — plus the requirement cards: one per declared requirement, because compliance is coverage and coverage is a join, not a claim. The **IAM Broker gate** tab gates the broker's issued grants against the component package manifest and renders the verdict — consistent, drifts, or unreadable — plus the grant cards: one per issued grant, principal on component, because the grants are not believed until the manifest vouches for every one. The **Lifecycle gate** tab gates the component’s lifecycle record against the component package manifest and renders the verdict — consistent, drifts, or unreadable — plus the transition cards: one per recorded transition, because a transition is not believed until its evidence vouches for it. The **Data contract gate** tab gates the contract’s enforcement record against the data contract and renders the verdict — consistent, drifts, or unreadable — plus the check cards: one per declared check, because the contract is not believed until the enforcement record backs it. The **Identity gate** tab gates the identity manifest against the secrets catalog and renders the verdict — consistent, drifts, or unreadable — plus the reference cards: one per declared reference, with the rotation clock in the details, because the manifest is not believed until the catalog vouches for every reference. The **Suspense gate** tab gates the day's closing record and resolution ledger against the suspense export and renders the verdict — consistent, drifts, or unreadable — plus the board cards: one per board number, verdict by the join, because the day's accounting is not believed until the export backs it.
+The browser playground validates contracts and explains authorization decisions entirely client-side — the Rego is compiled to WebAssembly and evaluated in your browser; nothing is uploaded. The **Authz explainer** tab answers a request against a policy set and renders the decision trace: every rule considered, the criterion each non-firing rule failed on, and the rule that decided. The **Obs linter** tab runs the whole observability audit — contracts, scan, and metrics export — and renders the findings plus the per-metric cardinality arithmetic. The **Alert gate** tab runs the alerting contract and the incident register together and renders the findings plus the linkage map — one row per fired alert, each showing the record it landed in or NO RECORD. The **Action scope** tab gates an agent manifest against the action registry and renders the findings plus the per-agent scoping: what each agent may do, at which stage. The **Erasure gate** tab judges a right-to-be-forgotten case against the DEK registry and renders the verdict — forgotten, pending, honest, or incomplete — plus one row per inventory store: swept, expired, pending, or unswept. The **Segment gate** tab gates fabric renders, flow evidence, and a promotion PR against the segment contract and renders the verdict — consistent, review, or inconsistent — plus one card per contract rule: consistent, audit, mismatched, missing, or dead. The **Ingress gate** tab gates a drill record against the ingress posture case and renders the verdict — hardened, review, or exposed — plus the posture cards: one per judged item across the six areas, each with the record that resolved it. The **Citizen gate** tab gates the app's spec and the platform guardrail registry against the citizen app manifest and renders the verdict — aligned, advises changes, or unreadable — plus the advice cards: one per judged item across the four areas, aligned or advises, because the gate is an advisor, not a blocker. The **Component gate** tab gates a component package manifest against the component registry and renders the verdict — consistent, drifts, or unreadable — plus the conformance cards: one for the package registration, one per pinned dependency, because the package does not ship until every drift is fixed. The **Matrix gate** tab gates every fabric's rendered copy of the package against the component package manifest and renders the verdict — consistent, drifts, or unreadable — plus the fabric cards: one per declared fabric, because the renders are not believed until every fabric agrees. The **Policy gate** tab gates the package manifest's policy bindings against the policy component catalog and renders the verdict — consistent, drifts, or unreadable — plus the policy cards: one per bound policy, because the same catalog backs many packages and no row is a drift by inventory. The **Compliance gate** tab gates the requirements catalog against the controls manifest — evidence sources, controls, and their review clocks — and renders the verdict — consistent, drifts, or unreadable — plus the requirement cards: one per declared requirement, because compliance is coverage and coverage is a join, not a claim. The **IAM Broker gate** tab gates the broker's issued grants against the component package manifest and renders the verdict — consistent, drifts, or unreadable — plus the grant cards: one per issued grant, principal on component, because the grants are not believed until the manifest vouches for every one. The **Lifecycle gate** tab gates the component’s lifecycle record against the component package manifest and renders the verdict — consistent, drifts, or unreadable — plus the transition cards: one per recorded transition, because a transition is not believed until its evidence vouches for it. The **Data contract gate** tab gates the contract’s enforcement record against the data contract and renders the verdict — consistent, drifts, or unreadable — plus the check cards: one per declared check, because the contract is not believed until the enforcement record backs it. The **Identity gate** tab gates the identity manifest against the secrets catalog and renders the verdict — consistent, drifts, or unreadable — plus the reference cards: one per declared reference, with the rotation clock in the details, because the manifest is not believed until the catalog vouches for every reference. The **Suspense gate** tab gates the day's closing record and resolution ledger against the suspense export and renders the verdict — consistent, drifts, or unreadable — plus the board cards: one per board number, verdict by the join, because the day's accounting is not believed until the export backs it. The **Trunk gate** tab gates the repository's trunk policy against the branch inventory and renders the verdict — consistent, drifts, or unreadable — plus the branch cards: one per inventory branch, because the repository's branches are not believed until the policy says so.
 
 - **Deployed:** CI builds the playground and deploys it on every push to `main` through the official GitHub Pages actions. Make sure Settings → Pages → Build and deployment → Source is set to **GitHub Actions** (the repo started from the Jekyll scaffold; if Pages was set up that way, this already matches).
 - **Locally from a checkout:** run `make site`, then serve the `site-build/` folder over http (WebAssembly does not load over `file://`), e.g. `python3 -m http.server 8000 -d site-build`.
@@ -1466,7 +1599,8 @@ policies/lifecycle/ lib, model, policy, gate, audit
 policies/datacontract/ lib, model, policy, gate, audit
 policies/identity/  lib, model, policy, gate, audit
 policies/suspense/   lib, model, policy, gate, audit
-policies/tests/     Rego unit tests with embedded fixtures (estate + authz + obs + alerts + actions + erasure + segment + ingress + citizen + component + matrix + policy + compliance + broker + lifecycle + datacontract + identity + suspense)
+policies/trunk/     lib, model, policy, gate, audit
+policies/tests/     Rego unit tests with embedded fixtures (estate + authz + obs + alerts + actions + erasure + segment + ingress + citizen + component + matrix + policy + compliance + broker + lifecycle + datacontract + identity + suspense + trunk)
 schemas/            JSON Schema (draft-07) for every contract format + the policy set
 examples/           valid YAML contracts, a bundle, an authz policy set, the action
                     registry/manifest pair, the observability demo (contracts +
@@ -1488,12 +1622,14 @@ examples/           valid YAML contracts, a bundle, an authz policy set, the act
                     identity and secrets demo (identity manifest + secrets
                     catalog, plus broken variants), and the reconciliation and
                     suspense ledger demo (suspense export + closing record +
-                    resolution ledger, plus broken variants)
+                    resolution ledger, plus broken variants), and the trunk and
+                    release-branch demo (branch inventory + trunk policy, plus
+                    broken variants)
 scan/               instrumentation scanner feeding the obs linter
 site/               single-page playground (plus vendored opa-wasm)
 test/e2e.mjs        node smoke test: wasm builds + vendored browser bundle
-Makefile            check/test/build/site/e2e/check-*/explain-authz/obs-*/alerts-*/actions-*/erasure-*/segment-*/ingress-*/citizen-*/component-*/matrix-*/policy-*/compliance-*/broker-*/lifecycle-*/datacontract-*/identity-*/suspense-* targets
-.github/workflows/  CI: fmt, check, tests, examples, obs demo, alerts demo, actions demo, erasure demo, segment demo, ingress demo, citizen demo, component demo, matrix demo, policy demo, compliance demo, broker demo, lifecycle demo, datacontract demo, identity demo, suspense demo, wasm build, e2e, Pages deploy
+Makefile            check/test/build/site/e2e/check-*/explain-authz/obs-*/alerts-*/actions-*/erasure-*/segment-*/ingress-*/citizen-*/component-*/matrix-*/policy-*/compliance-*/broker-*/lifecycle-*/datacontract-*/identity-*/suspense-*/trunk-* targets
+.github/workflows/  CI: fmt, check, tests, examples, obs demo, alerts demo, actions demo, erasure demo, segment demo, ingress demo, citizen demo, component demo, matrix demo, policy demo, compliance demo, broker demo, lifecycle demo, datacontract demo, identity demo, suspense demo, trunk demo, wasm build, e2e, Pages deploy
 ```
 
 ## Design notes
@@ -1503,7 +1639,7 @@ Makefile            check/test/build/site/e2e/check-*/explain-authz/obs-*/alerts
 - **The bundle policy judges relations, not fields.** `estate.cross` checks names, ownership, and coverage; per-contract field quality is the job of `estate.enclave` and `estate.seam`. Keeping them separate keeps each report focused.
 - **Authorization fails closed, loudly, and by name.** Every authz failure mode has its own rule (`policy/default-deny`, `policy/disabled-fail-closed`, …), a matching deny beats every allow, and among the rules that fire the alphabetically-first id is reported — so the same inputs always produce the same trace, which is what makes it usable as audit evidence.
 - **Versions are the audit substrate.** Rule ids carry across versions; `currentVersion` is explicit and never derived from the clock; windows may not overlap. Who-could-access questions are answered by replaying the history, not by remembering it.
-- **CI proves the browser path.** `make e2e` runs the nineteen `policy.wasm` builds through the exact opa-wasm bundle the playground uses (in Node, which shares the browser’s WebAssembly stack), so “green in CI” means the playground actually works, not just the native policies.
+- **CI proves the browser path.** `make e2e` runs the twenty-one `policy.wasm` builds through the exact opa-wasm bundle the playground uses (in Node, which shares the browser’s WebAssembly stack), so “green in CI” means the playground actually works, not just the native policies.
 - **The allowlist is data, and it is judged against the vocabulary, not beside it.** An agent manifest may only grant actions the registry declares; argument scopes may only constrain parameters the action declares; a stage may not contradict the effects it grants. Keeping the registry and the manifest as two documents means the same registry can back many manifests, and the manifest can be re-judged every time the registry changes — default-deny is a judgment, not a hope.
 - **Cardinality is arithmetic, not vibes.** The gate multiplies the observed distinct values per label and compares the product to the budget total; it also checks each label against its own allocation and against the schema. A static product check on the budget itself (maxima vs. total) catches a budget that is born over-committed, before any export exists. Budget findings cite the budget file, because a breach without the document it breaches is a mystery, not a finding.
 - **Nothing pages without a record.** The alert gate is the loop-closer the other validators lack: the alerting contract declares where an alert must land, and the gate replays every fired alert against the register to prove it landed there. Severity rungs are dated because severity is a historical fact — a rung invented after the fire never fired — and postmortem actions carry verification evidence because "we fixed it" is a claim, not a closure.
