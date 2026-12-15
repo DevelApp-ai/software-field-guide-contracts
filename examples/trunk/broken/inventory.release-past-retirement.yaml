@@ -1,8 +1,8 @@
 # BROKEN VARIANT — the release branch release/2026.10 was promoted on
-2026-10-03 with a two-day retirement clock, and its retiredOn is gone:
-the window closed, the branch stays. The gate refuses:
-gate/release-past-retirement. Bites exactly once at the join; the
-verdict is drifts.
+# 2026-10-03 with a two-day retirement clock, and its retiredOn is gone:
+# the window closed, the branch stays. The gate refuses:
+# gate/release-past-retirement. Bites exactly once at the join; the
+# verdict is drifts.
 #
 # The estate is seeded, after the chapter's worked example: the
 # storefront platform team at release time — one protected trunk,

@@ -1,7 +1,7 @@
 # BROKEN VARIANT — the merge m-0355 landed on the trunk main by direct
-push: trunk merges ride pull requests, so history keeps an identity.
-The gate refuses: gate/trunk-merge-direct. Bites exactly once at the
-join; the verdict is drifts.
+# push: trunk merges ride pull requests, so history keeps an identity.
+# The gate refuses: gate/trunk-merge-direct. Bites exactly once at the
+# join; the verdict is drifts.
 #
 # The estate is seeded, after the chapter's worked example: the
 # storefront platform team at release time — one protected trunk,

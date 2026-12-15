@@ -1,8 +1,8 @@
 # BROKEN VARIANT — the branch feature/checkout-refactor carries the kind
-'feature', which the branching chapter never declared: trunk, release, or
-review — a topology with a fourth kind is a taxonomy nobody agreed to.
-The validator refuses: branch/kind-unknown. Bites exactly once at
-validation; at the gate the verdict is unreadable.
+# 'feature', which the branching chapter never declared: trunk, release, or
+# review — a topology with a fourth kind is a taxonomy nobody agreed to.
+# The validator refuses: branch/kind-unknown. Bites exactly once at
+# validation; at the gate the verdict is unreadable.
 #
 # The estate is seeded, after the chapter's worked example: the
 # storefront platform team at release time — one protected trunk,

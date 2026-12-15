@@ -1,7 +1,7 @@
 # BROKEN VARIANT — the trunk main carries protected: false: an
-unprotected trunk is a merge button nobody has to argue with. The
-validator refuses: trunk/protected-required. Bites exactly once at
-validation; at the gate the verdict is unreadable.
+# unprotected trunk is a merge button nobody has to argue with. The
+# validator refuses: trunk/protected-required. Bites exactly once at
+# validation; at the gate the verdict is unreadable.
 #
 # The estate is seeded, after the chapter's worked example: the
 # storefront platform team at release time — one protected trunk,

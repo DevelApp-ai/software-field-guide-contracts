@@ -1,8 +1,8 @@
 # BROKEN VARIANT — the inventory carries the release branch
-release/2026.12, which no risk-matrix row earns: a release branch is a
-decision on file, not a cut on a whim. The gate refuses:
-gate/release-unearned. Bites exactly once at the join; the verdict is
-drifts.
+# release/2026.12, which no risk-matrix row earns: a release branch is a
+# decision on file, not a cut on a whim. The gate refuses:
+# gate/release-unearned. Bites exactly once at the join; the verdict is
+# drifts.
 #
 # The estate is seeded, after the chapter's worked example: the
 # storefront platform team at release time — one protected trunk,

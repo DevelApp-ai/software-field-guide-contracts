@@ -1,7 +1,7 @@
 # BROKEN VARIANT — the inventory drops the main row and its merges:
-a repository without its single trunk is a topology with no spine. The
-validator refuses: trunk/required-one. Bites exactly once at
-validation; at the gate the verdict is unreadable.
+# a repository without its single trunk is a topology with no spine. The
+# validator refuses: trunk/required-one. Bites exactly once at
+# validation; at the gate the verdict is unreadable.
 #
 # The estate is seeded, after the chapter's worked example: the
 # storefront platform team at release time — one protected trunk,

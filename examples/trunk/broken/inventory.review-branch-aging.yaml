@@ -1,8 +1,8 @@
 # BROKEN VARIANT — the review branch feature/invoice-attachments was
-created on 2026-10-01, nineteen days against the fourteen-day review
-window: a review branch that outlives its window is a de facto trunk.
-The gate refuses: gate/review-branch-aging. Bites exactly once at the
-join; the verdict is drifts.
+# created on 2026-10-01, nineteen days against the fourteen-day review
+# window: a review branch that outlives its window is a de facto trunk.
+# The gate refuses: gate/review-branch-aging. Bites exactly once at the
+# join; the verdict is drifts.
 #
 # The estate is seeded, after the chapter's worked example: the
 # storefront platform team at release time — one protected trunk,

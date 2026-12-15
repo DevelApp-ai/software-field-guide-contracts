@@ -1,8 +1,8 @@
 # BROKEN VARIANT — the merge m-0356 landed on release/2026.10 on
-2026-10-08, after the branch retired on 2026-10-05: a retired release
-branch still receiving merges is history being edited. The gate
-refuses: gate/merge-onto-retired. Bites exactly once at the join; the
-verdict is drifts.
+# 2026-10-08, after the branch retired on 2026-10-05: a retired release
+# branch still receiving merges is history being edited. The gate
+# refuses: gate/merge-onto-retired. Bites exactly once at the join; the
+# verdict is drifts.
 #
 # The estate is seeded, after the chapter's worked example: the
 # storefront platform team at release time — one protected trunk,

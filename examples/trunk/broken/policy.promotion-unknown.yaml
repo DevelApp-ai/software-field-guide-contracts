@@ -1,8 +1,8 @@
 # BROKEN VARIANT — the promotion ledger names the release
-release/2026.09, which the inventory never carried: a promotion for a
-branch that never existed is currency nobody minted. The gate refuses:
-gate/promotion-release-unknown. Bites exactly once at the join; the
-verdict is drifts.
+# release/2026.09, which the inventory never carried: a promotion for a
+# branch that never existed is currency nobody minted. The gate refuses:
+# gate/promotion-release-unknown. Bites exactly once at the join; the
+# verdict is drifts.
 #
 # The policy is seeded, after the chapter's worked example: the
 # storefront platform team's declared disciplines at release time
