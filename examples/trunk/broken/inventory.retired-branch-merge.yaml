@@ -1,0 +1,106 @@
+# BROKEN VARIANT — the merge m-0356 landed on release/2026.10 on
+2026-10-08, after the branch retired on 2026-10-05: a retired release
+branch still receiving merges is history being edited. The gate
+refuses: gate/merge-onto-retired. Bites exactly once at the join; the
+verdict is drifts.
+#
+# The estate is seeded, after the chapter's worked example: the
+# storefront platform team at release time — one protected trunk,
+# two review branches well inside their window, one release branch
+# earned by the risk matrix and awaiting promotion, and one earlier
+# release branch promoted and retired exactly on time. Example dates
+# are chosen relative to the CI anchor date 2026-10-20.
+
+repository: storefront/platform
+version: 1
+exportedOn: 2026-10-20
+
+# The branches, one row each: named once, kinded honestly, based on
+# the branch they were cut from, and carrying both clocks — created
+# and last active — plus the protection flag. A retiredOn date, when
+# present, retires the branch: a retired release branch receives no
+# further merges.
+branches:
+  # The trunk: singular, protected, and merged into only by pull
+  # request — the spine the gate judges every other branch against.
+  - branch: main
+    kind: trunk
+    createdOn: 2025-03-01
+    lastActivityOn: 2026-10-20
+    protected: true
+  # A review branch cut yesterday, two days into the fourteen-day
+  # review window the policy declares.
+  - branch: feature/checkout-refactor
+    kind: review
+    base: main
+    createdOn: 2026-10-18
+    lastActivityOn: 2026-10-20
+    protected: false
+  # A second review branch, four days old and still inside the
+  # window — the chapter's discipline: review branches land or die
+  # young.
+  - branch: feature/invoice-attachments
+    kind: review
+    base: main
+    createdOn: 2026-10-16
+    lastActivityOn: 2026-10-19
+    protected: false
+  # The living release branch, earned by a risk-matrix row in the
+  # policy and awaiting promotion — protected, because a release
+  # branch is shared history the moment it is cut.
+  - branch: release/2026.11
+    kind: release
+    base: main
+    createdOn: 2026-10-12
+    lastActivityOn: 2026-10-19
+    protected: true
+  # The previous cycle's release branch, promoted on 2026-10-03
+  # with a two-day retirement clock and retired exactly on time —
+  # retirement kept is the discipline the gate pins.
+  - branch: release/2026.10
+    kind: release
+    base: main
+    createdOn: 2026-09-10
+    lastActivityOn: 2026-10-04
+    protected: true
+    retiredOn: 2026-10-05
+
+# The merges the history keeps: each with its identity, its target,
+# its source (the branch may be long deleted — history keeps the
+# name), the day it landed, and the lane it rode. A pull-request
+# merge carries its PR number; a direct merge onto the trunk is the
+# drift the gate names at the join.
+merges:
+  # A review branch that landed and was deleted, the way the chapter
+  # wants it: by pull request, with the identity a reviewer can
+  # pull up.
+  - merge: m-0338
+    into: main
+    from: feature/order-export
+    mergedOn: 2026-10-17
+    via: pull-request
+    pr: 8841
+  # A fix that rode the same lane two days later.
+  - merge: m-0340
+    into: main
+    from: fix/card-decline-retry
+    mergedOn: 2026-10-19
+    via: pull-request
+    pr: 8867
+  # A cut-forward merge onto the living release branch: release
+  # branches take the trunk's changes by pull request too.
+  - merge: m-0350
+    into: release/2026.11
+    from: main
+    mergedOn: 2026-10-18
+    via: pull-request
+    pr: 8872
+
+  # A merge that landed on the retired release branch, three days
+  # after retirement — history being edited.
+  - merge: m-0356
+    into: release/2026.10
+    from: hotfix/invoice-tax-rate
+    mergedOn: 2026-10-08
+    via: pull-request
+    pr: 8879
