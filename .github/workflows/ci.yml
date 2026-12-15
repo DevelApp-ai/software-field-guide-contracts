@@ -12,6 +12,7 @@ on:
 permissions:
   contents: read
   pull-requests: write
+  actions: read
   pages: write
   id-token: write
 
@@ -127,9 +128,9 @@ jobs:
         run: |
           {
             echo '### CI debug dump (temporary diagnostic step)'
-            echo '#### failed steps in this attempt'
+            echo '#### failed steps'
             echo '```'
-            gh api "/repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/attempts/${GITHUB_RUN_ATTEMPT}/jobs" --jq '.jobs[] | .steps[] | select(.conclusion == "failure") | .name' || true
+            gh api "/repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/attempts/${GITHUB_RUN_ATTEMPT}/jobs" --jq '.jobs[] | .name as $j | .steps[] | select(.conclusion == "failure") | ($j + " / " + .name)' 2>&1 || true
             echo '```'
             echo '#### failed step log (tail 250)'
             echo '```'
