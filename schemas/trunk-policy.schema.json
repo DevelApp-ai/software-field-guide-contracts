@@ -1,0 +1,93 @@
+{
+	"$schema": "http://json-schema.org/draft-07/schema#",
+	"$id": "https://raw.githubusercontent.com/DevelApp-ai/software-field-guide-contracts/main/schemas/trunk-policy.schema.json",
+	"title": "Trunk policy",
+	"description": "The trunk policy, as defined in The Software Field Guide, issue #121: the platform's declared word on how the repository's branches behave — the review window a review branch must land inside, the release risk matrix that earns each release branch, and the promotion ledger with the retirement clock each promotion starts. This schema mirrors the shape rules of the Rego validator (policies/trunk); the validator additionally enforces the semantic rules a JSON schema cannot — a review window that is a whole number of days, one matrix row per release, one ledger row per promotion, a review date that is a real calendar day, and dates that do not report the future.",
+	"type": "object",
+	"required": ["repository", "version", "reviewedOn", "owner", "reviewWindowDays", "releaseRiskMatrix", "promotionLedger"],
+	"additionalProperties": true,
+	"properties": {
+		"repository": {
+			"type": "string",
+			"minLength": 1,
+			"description": "The repository the policy governs. It must equal the inventory's repository: a policy and an inventory for different repositories cannot judge each other's branches."
+		},
+		"version": {
+			"type": "integer",
+			"minimum": 1,
+			"description": "Version of the policy. A policy nobody can pin is a wiki page, not a word."
+		},
+		"reviewedOn": {
+			"type": "string",
+			"pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$",
+			"description": "The day the policy was reviewed, YYYY-MM-DD. A discipline nobody re-reads is a poster, not a policy."
+		},
+		"owner": {
+			"type": "string",
+			"minLength": 1,
+			"description": "The owner who answers for the disciplines. The day a branch outlives its window, somebody has to answer for it."
+		},
+		"reviewWindowDays": {
+			"type": "integer",
+			"minimum": 1,
+			"description": "The review window in days: a review branch must land inside it or the gate names it. An unbounded review window is a queue with a poster on it."
+		},
+		"releaseRiskMatrix": {
+			"type": "array",
+			"description": "The release risk matrix: one row per release the platform considered, with the risk that made it worth a branch and the decision on file. A row for a release the inventory does not carry is a decision on file, not a drift.",
+			"items": {
+				"type": "object",
+				"required": ["release", "risk", "decision", "reviewedOn"],
+				"additionalProperties": true,
+				"properties": {
+					"release": {
+						"type": "string",
+						"minLength": 1,
+						"description": "The release branch the row earns, by name. One release, one decision — the second row is the first one's appeal."
+					},
+					"risk": {
+						"type": "string",
+						"minLength": 1,
+						"description": "The risk that made the release worth a branch."
+					},
+					"decision": {
+						"type": "string",
+						"minLength": 1,
+						"description": "The decision on file: earned, deferred, or refused. A row that decides nothing is paperwork."
+					},
+					"reviewedOn": {
+						"type": "string",
+						"pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$",
+						"description": "The day the decision was made, YYYY-MM-DD. Decisions are dated like everything else."
+					}
+				}
+			}
+		},
+		"promotionLedger": {
+			"type": "array",
+			"description": "The promotion ledger: one row per promotion, with the day the release was promoted and the retirement window the branch must be retired inside. The clock starts on promotion.",
+			"items": {
+				"type": "object",
+				"required": ["release", "promotedOn", "retireWithinDays"],
+				"additionalProperties": true,
+				"properties": {
+					"release": {
+						"type": "string",
+						"minLength": 1,
+						"description": "The release the row promoted, by name — a release the inventory must carry: a promotion for a branch that never existed is currency nobody minted."
+					},
+					"promotedOn": {
+						"type": "string",
+						"pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$",
+						"description": "The day the release was promoted, YYYY-MM-DD. The retirement clock starts on that day."
+					},
+					"retireWithinDays": {
+						"type": "integer",
+						"minimum": 1,
+						"description": "The retirement window in days. A promotion with no retirement clock is a branch that never leaves."
+					}
+				}
+			}
+		}
+	}
+}

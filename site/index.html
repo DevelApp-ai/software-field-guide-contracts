@@ -176,6 +176,7 @@
 		<button role="tab" id="tab-datacontract" aria-selected="false">Data contract gate</button>
 		<button role="tab" id="tab-identity" aria-selected="false">Identity gate</button>
 		<button role="tab" id="tab-suspense" aria-selected="false">Suspense gate</button>
+		<button role="tab" id="tab-trunk" aria-selected="false">Trunk gate</button>
 	</div>
 
 	<section class="panel active" id="panel-enclave">
@@ -333,6 +334,14 @@
 		<textarea id="editor-suspense-ledger" spellcheck="false"></textarea>
 	</section>
 
+	<section class="panel" id="panel-trunk">
+		<p class="hint">Gate the repository's <strong>trunk policy</strong> against its <strong>branch inventory</strong> — the branching chapter's disciplines as checkable facts on two recorded documents. The inventory carries the topology as data: every branch with its kind (trunk, release, or review), the branch it was cut from, its created and activity clocks, its protection flag, and its retirement date; every merge the history keeps with its identity, its target, its day, and the lane it rode. A branch with a fourth kind, an unprotected trunk, a repository without its single trunk: refused before the join. Then the repository is held to its policy: a release branch no risk-matrix row earns, a promotion alive past its retirement clock, a review branch older than the declared window, a direct merge onto the trunk, a merge onto a retired branch, a promotion for a release nobody carried: all refused — a conformance gate, not an advisor, and the branches are not believed until the policy says so. Try the loaded example, then drop <code>retiredOn</code> from <code>release/2026.10</code> and watch the overdue promotion land.</p>
+		<label for="editor-trunk-inventory">Branch inventory (the repository's branches and the merges its history keeps)</label>
+		<textarea id="editor-trunk-inventory" spellcheck="false"></textarea>
+		<label for="editor-trunk-policy">Trunk policy (the review window, the release risk matrix, the promotion ledger)</label>
+		<textarea id="editor-trunk-policy" spellcheck="false"></textarea>
+	</section>
+
 	<div class="row">
 		<label for="today" id="today-label">Validate as of</label>
 		<input type="date" id="today">
@@ -348,7 +357,7 @@
 	</div>
 </main>
 <footer>
-	<p>The playground loads the validator from <code>wasm/</code> next to this page. To run it locally from a checkout: <code>make site</code> and serve the <code>site-build/</code> folder (wasm needs http, not <code>file://</code>). CLI equivalents: <code>make check-enclave FILE=...</code> for contracts, <code>make explain-authz FILE=...</code> for authorization decisions, <code>make obs-demo</code> for the observability lint-and-gate walkthrough, <code>make alerts-demo</code> for the alert-to-record linkage walkthrough, <code>make actions-demo</code> for the action scope walkthrough, <code>make erasure-demo</code> for the deletion evidence walkthrough, <code>make segment-demo</code> for the segment render-consistency walkthrough, <code>make ingress-demo</code> for the ingress hardening walkthrough, <code>make citizen-demo</code> for the citizen spec-rails walkthrough, <code>make component-demo</code> for the component package conformance walkthrough, <code>make matrix-demo</code> for the render-matrix consistency walkthrough, <code>make policy-demo</code> for the policy-component conformance walkthrough, <code>make compliance-demo</code> for the compliance controls walkthrough, <code>make broker-demo</code> for the supply-chain IAM-broker scope walkthrough, <code>make lifecycle-demo</code> for the component lifecycle evidence walkthrough, <code>make datacontract-demo</code> for the data contract conformance walkthrough, <code>make identity-demo</code> for the identity and secrets scope walkthrough, <code>make suspense-demo</code> for the reconciliation and suspense ledger walkthrough.</p>
+	<p>The playground loads the validator from <code>wasm/</code> next to this page. To run it locally from a checkout: <code>make site</code> and serve the <code>site-build/</code> folder (wasm needs http, not <code>file://</code>). CLI equivalents: <code>make check-enclave FILE=...</code> for contracts, <code>make explain-authz FILE=...</code> for authorization decisions, <code>make obs-demo</code> for the observability lint-and-gate walkthrough, <code>make alerts-demo</code> for the alert-to-record linkage walkthrough, <code>make actions-demo</code> for the action scope walkthrough, <code>make erasure-demo</code> for the deletion evidence walkthrough, <code>make segment-demo</code> for the segment render-consistency walkthrough, <code>make ingress-demo</code> for the ingress hardening walkthrough, <code>make citizen-demo</code> for the citizen spec-rails walkthrough, <code>make component-demo</code> for the component package conformance walkthrough, <code>make matrix-demo</code> for the render-matrix consistency walkthrough, <code>make policy-demo</code> for the policy-component conformance walkthrough, <code>make compliance-demo</code> for the compliance controls walkthrough, <code>make broker-demo</code> for the supply-chain IAM-broker scope walkthrough, <code>make lifecycle-demo</code> for the component lifecycle evidence walkthrough, <code>make datacontract-demo</code> for the data contract conformance walkthrough, <code>make identity-demo</code> for the identity and secrets scope walkthrough, <code>make suspense-demo</code> for the reconciliation and suspense ledger walkthrough, <code>make trunk-demo</code> for the trunk and release-branch walkthrough.</p>
 </footer>
 
 <script type="module">
@@ -373,6 +382,7 @@ const tabs = [
 	{ id: 'datacontract', pkg: 'datacontract' },
 	{ id: 'identity', pkg: 'identity' },
 	{ id: 'suspense', pkg: 'suspense' },
+	{ id: 'trunk', pkg: 'trunk' },
 ];
 let active = 'enclave';
 const policyCache = {};
@@ -1179,6 +1189,39 @@ examples.suspenseLedger = {
 	],
 };
 
+examples.trunkInventory = {
+	repository: 'storefront/platform',
+	version: 1,
+	exportedOn: '2026-10-20',
+	branches: [
+		{ branch: 'main', kind: 'trunk', createdOn: '2025-03-01', lastActivityOn: '2026-10-20', protected: true },
+		{ branch: 'feature/checkout-refactor', kind: 'review', base: 'main', createdOn: '2026-10-18', lastActivityOn: '2026-10-20', protected: false },
+		{ branch: 'feature/invoice-attachments', kind: 'review', base: 'main', createdOn: '2026-10-16', lastActivityOn: '2026-10-19', protected: false },
+		{ branch: 'release/2026.11', kind: 'release', base: 'main', createdOn: '2026-10-12', lastActivityOn: '2026-10-19', protected: true },
+		{ branch: 'release/2026.10', kind: 'release', base: 'main', createdOn: '2026-09-10', lastActivityOn: '2026-10-04', protected: true, retiredOn: '2026-10-05' },
+	],
+	merges: [
+		{ merge: 'm-0338', into: 'main', from: 'feature/order-export', mergedOn: '2026-10-17', via: 'pull-request', pr: 8841 },
+		{ merge: 'm-0340', into: 'main', from: 'fix/card-decline-retry', mergedOn: '2026-10-19', via: 'pull-request', pr: 8867 },
+		{ merge: 'm-0350', into: 'release/2026.11', from: 'main', mergedOn: '2026-10-18', via: 'pull-request', pr: 8872 },
+	],
+};
+
+examples.trunkPolicy = {
+	repository: 'storefront/platform',
+	version: 1,
+	reviewedOn: '2026-10-15',
+	owner: 'Platform team',
+	reviewWindowDays: 14,
+	releaseRiskMatrix: [
+		{ release: 'release/2026.11', risk: 'medium', decision: 'release-branch-earned', reviewedOn: '2026-10-11' },
+		{ release: 'release/2026.10', risk: 'low', decision: 'release-branch-earned', reviewedOn: '2026-09-08' },
+	],
+	promotionLedger: [
+		{ release: 'release/2026.10', promotedOn: '2026-10-03', retireWithinDays: 2 },
+	],
+};
+
 examples.bundle = {
 	enclaves: [examples.enclave, {
 		enclave: 'payments',
@@ -1224,7 +1267,7 @@ function selectTab(id) {
 		document.getElementById('tab-' + t.id).setAttribute('aria-selected', String(t.id === id));
 		document.getElementById('panel-' + t.id).classList.toggle('active', t.id === id);
 	}
-	const needsToday = id !== 'bundle' && id !== 'authz' && id !== 'obs' && id !== 'alerts' && id !== 'actions' && id !== 'erasure' && id !== 'segment' && id !== 'ingress' && id !== 'citizen' && id !== 'component' && id !== 'matrix' && id !== 'policy' && id !== 'compliance' && id !== 'broker' && id !== 'lifecycle' && id !== 'datacontract' && id !== 'identity' && id !== 'suspense';
+	const needsToday = id !== 'bundle' && id !== 'authz' && id !== 'obs' && id !== 'alerts' && id !== 'actions' && id !== 'erasure' && id !== 'segment' && id !== 'ingress' && id !== 'citizen' && id !== 'component' && id !== 'matrix' && id !== 'policy' && id !== 'compliance' && id !== 'broker' && id !== 'lifecycle' && id !== 'datacontract' && id !== 'identity' && id !== 'suspense' && id !== 'trunk';
 	document.getElementById('today-label').style.display = needsToday ? 'block' : 'none';
 	todayInput.style.display = needsToday ? 'inline-block' : 'none';
 	if (id === 'authz') {
@@ -1345,6 +1388,13 @@ function selectTab(id) {
 			[editor('suspense-export'), examples.suspenseExport],
 			[editor('suspense-closing'), examples.suspenseClosing],
 			[editor('suspense-ledger'), examples.suspenseLedger],
+		]) {
+			if (!el.value.trim()) el.value = JSON.stringify(value, null, 2);
+		}
+	} else if (id === 'trunk') {
+		for (const [el, value] of [
+			[editor('trunk-inventory'), examples.trunkInventory],
+			[editor('trunk-policy'), examples.trunkPolicy],
 		]) {
 			if (!el.value.trim()) el.value = JSON.stringify(value, null, 2);
 		}
@@ -1780,6 +1830,30 @@ function renderSuspense(result) {
 	findingsBox.append(card);
 }
 
+
+function renderTrunk(result) {
+	render(result);
+	const card = document.createElement('div');
+	card.className = 'finding';
+	const chip = document.createElement('span');
+	chip.className = 'sev neutral';
+	chip.textContent = 'verdict';
+	const title = document.createElement('span');
+	title.className = 'rule';
+	title.textContent = ' ' + result.verdict;
+	card.append(chip, title);
+	const head = document.createElement('p');
+	head.className = 'summary';
+	head.textContent = 'trunk gate, not an advisor: one card per branch — the repository\'s branches are not believed until the policy says so';
+	card.append(head);
+	for (const item of result.cards) {
+		const row = document.createElement('p');
+		row.className = item.verdict === 'consistent' ? 'summary' : 'msg';
+		row.textContent = item.area + ' — ' + item.item + '  →  ' + item.verdict + '  (' + item.detail + ')';
+		card.append(row);
+	}
+	findingsBox.append(card);
+}
 function traceChip(step) {
 	if (step.outcome === 'matched') return { cls: 'matched', text: 'matched' };
 	if (step.outcome) return { cls: 'neutral', text: step.outcome };
@@ -2113,6 +2187,24 @@ validateBtn.addEventListener('click', async () => {
 			closingFile: 'closing.yaml',
 			ledgerFile: 'ledger.yaml',
 		};
+	} else if (active === 'trunk') {
+		const inventoryDoc = parseEditor('trunk-inventory');
+		const policyDoc = parseEditor('trunk-policy');
+		if (inventoryDoc.error) {
+			setStatus('Branch inventory: ' + inventoryDoc.error, true);
+			return;
+		}
+		if (policyDoc.error) {
+			setStatus('Trunk policy: ' + policyDoc.error, true);
+			return;
+		}
+		input = {
+			inventory: inventoryDoc.value,
+			policy: policyDoc.value,
+			today: '2026-10-20',
+			inventoryFile: 'inventory.yaml',
+			policyFile: 'policy.yaml',
+		};
 	} else {
 		const parsed = parseEditor(active);
 		if (parsed.error) {
@@ -2238,6 +2330,12 @@ validateBtn.addEventListener('click', async () => {
 			} else {
 				renderSuspense(result);
 			}
+		} else if (active === 'trunk') {
+			if (!result || typeof result.valid !== 'boolean' || !Array.isArray(result.findings) || !Array.isArray(result.cards) || typeof result.verdict !== 'string') {
+				setStatus('The gate returned an unexpected result: ' + JSON.stringify(outcome), true);
+			} else {
+				renderTrunk(result);
+			}
 		} else if (!result || typeof result.valid !== 'boolean') {
 			setStatus('The validator returned an unexpected result: ' + JSON.stringify(outcome), true);
 		} else {
@@ -2306,6 +2404,9 @@ exampleBtn.addEventListener('click', () => {
 		editor('suspense-export').value = JSON.stringify(examples.suspenseExport, null, 2);
 		editor('suspense-closing').value = JSON.stringify(examples.suspenseClosing, null, 2);
 		editor('suspense-ledger').value = JSON.stringify(examples.suspenseLedger, null, 2);
+	} else if (active === 'trunk') {
+		editor('trunk-inventory').value = JSON.stringify(examples.trunkInventory, null, 2);
+		editor('trunk-policy').value = JSON.stringify(examples.trunkPolicy, null, 2);
 	} else {
 		editor(active).value = JSON.stringify(examples[active], null, 2);
 	}

@@ -1,4 +1,4 @@
-// End-to-end smoke test: loads the twenty policy.wasm builds and evaluates
+// End-to-end smoke test: loads the twenty-one policy.wasm builds and evaluates
 // them through the vendored @open-policy-agent/opa-wasm browser bundle
 // (the exact module the Pages playground imports). CI runs this after
 // `make build`; it fails loudly if the wasm build, the vendored bundle,
@@ -231,6 +231,7 @@ const lifecyclePolicy = await load('lifecycle')
 const datacontractPolicy = await load('datacontract')
 const identityPolicy = await load('identity')
 const suspensePolicy = await load('suspense')
+const trunkPolicy = await load('trunk')
 
 const enclavePolicy = await load('enclave')
 const seamPolicy = await load('seam')
@@ -2187,5 +2188,126 @@ assert(
 	'a ledger for another dataset is refused in wasm',
 )
 
+
+// --- trunk -------------------------------------------------------------------
+//
+// Judged by the composed trunk/audit entrypoint — the control
+// renders consistent with one card per branch, and every seeded
+// drift is refused (a conformance gate, not an advisor: the
+// repository's branches are not believed until the policy earns its
+// release branches, retires its promotions on time, and keeps the
+// trunk merged only by pull request).
+
+const trunkInventory = {
+	repository: 'storefront/platform',
+	version: 1,
+	exportedOn: '2026-10-20',
+	branches: [
+		{ branch: 'main', kind: 'trunk', createdOn: '2025-03-01', lastActivityOn: '2026-10-20', protected: true },
+		{ branch: 'feature/checkout-refactor', kind: 'review', base: 'main', createdOn: '2026-10-18', lastActivityOn: '2026-10-20', protected: false },
+		{ branch: 'feature/invoice-attachments', kind: 'review', base: 'main', createdOn: '2026-10-16', lastActivityOn: '2026-10-19', protected: false },
+		{ branch: 'release/2026.11', kind: 'release', base: 'main', createdOn: '2026-10-12', lastActivityOn: '2026-10-19', protected: true },
+		{ branch: 'release/2026.10', kind: 'release', base: 'main', createdOn: '2026-09-10', lastActivityOn: '2026-10-04', protected: true, retiredOn: '2026-10-05' },
+	],
+	merges: [
+		{ merge: 'm-0338', into: 'main', from: 'feature/order-export', mergedOn: '2026-10-17', via: 'pull-request', pr: 8841 },
+		{ merge: 'm-0340', into: 'main', from: 'fix/card-decline-retry', mergedOn: '2026-10-19', via: 'pull-request', pr: 8867 },
+		{ merge: 'm-0350', into: 'release/2026.11', from: 'main', mergedOn: '2026-10-18', via: 'pull-request', pr: 8872 },
+	],
+}
+
+const trunkPolicyDoc = {
+	repository: 'storefront/platform',
+	version: 1,
+	reviewedOn: '2026-10-15',
+	owner: 'Platform team',
+	reviewWindowDays: 14,
+	releaseRiskMatrix: [
+		{ release: 'release/2026.11', risk: 'medium', decision: 'release-branch-earned', reviewedOn: '2026-10-11' },
+		{ release: 'release/2026.10', risk: 'low', decision: 'release-branch-earned', reviewedOn: '2026-09-08' },
+	],
+	promotionLedger: [
+		{ release: 'release/2026.10', promotedOn: '2026-10-03', retireWithinDays: 2 },
+	],
+}
+
+const trunkAudit = (extra) => trunkPolicy.evaluate({
+	inventory: trunkInventory,
+	policy: trunkPolicyDoc,
+	today,
+	inventoryFile: 'inventory.yaml',
+	policyFile: 'policy.yaml',
+	...extra,
+})[0].result
+
+r = trunkAudit({})
+assert(
+	r.valid === true && r.findings.length === 0 && r.verdict === 'consistent' && r.cards.length === 5
+		&& r.cards.every((c) => c.verdict === 'consistent'),
+	'the trunk control passes the audit in wasm and renders the whole board consistent',
+)
+
+r = trunkAudit({ inventory: { ...trunkInventory, branches: trunkInventory.branches.map((b) =>
+	b.branch === 'feature/checkout-refactor' ? { ...b, kind: 'feature' } : b) } })
+assert(
+	hasFinding(r, 'branch/kind-unknown') && r.findings.length === 1 && r.valid === false && r.verdict === 'unreadable',
+	'a branch with a kind the chapter never declared is refused in wasm',
+)
+
+r = trunkAudit({ inventory: { ...trunkInventory, branches: trunkInventory.branches.map((b) =>
+	b.branch === 'main' ? { ...b, protected: false } : b) } })
+assert(
+	hasFinding(r, 'trunk/protected-required') && r.findings.length === 1 && r.valid === false && r.verdict === 'unreadable',
+	'an unprotected trunk is refused in wasm',
+)
+
+r = trunkAudit({ inventory: { ...trunkInventory, branches: trunkInventory.branches.filter((b) =>
+	b.branch !== 'main'), merges: trunkInventory.merges.filter((m) => m.into !== 'main') } })
+assert(
+	hasFinding(r, 'trunk/required-one') && r.findings.length === 1 && r.valid === false && r.verdict === 'unreadable',
+	'a repository without its single trunk is refused in wasm',
+)
+
+r = trunkAudit({ policy: { ...trunkPolicyDoc, releaseRiskMatrix: trunkPolicyDoc.releaseRiskMatrix.filter((x) =>
+	x.release !== 'release/2026.11') } })
+assert(
+	hasFinding(r, 'gate/release-unearned') && r.findings.length === 1 && r.valid === false && r.verdict === 'drifts',
+	'a release branch no risk-matrix row earns is refused in wasm',
+)
+
+r = trunkAudit({ inventory: { ...trunkInventory, branches: trunkInventory.branches.map((b) =>
+	b.branch === 'release/2026.10' ? { ...b, retiredOn: undefined } : b) } })
+assert(
+	hasFinding(r, 'gate/release-past-retirement') && r.findings.length === 1 && r.valid === false && r.verdict === 'drifts',
+	'a promoted release branch alive past its retirement clock is refused in wasm',
+)
+
+r = trunkAudit({ inventory: { ...trunkInventory, branches: trunkInventory.branches.map((b) =>
+	b.branch === 'feature/invoice-attachments' ? { ...b, createdOn: '2026-10-01' } : b) } })
+assert(
+	hasFinding(r, 'gate/review-branch-aging') && r.findings.length === 1 && r.valid === false && r.verdict === 'drifts',
+	'a review branch older than the declared window is refused in wasm',
+)
+
+r = trunkAudit({ inventory: { ...trunkInventory, merges: [...trunkInventory.merges,
+	{ merge: 'm-0355', into: 'main', from: 'hotfix/webhook-timeout', mergedOn: '2026-10-20', via: 'direct' }] } })
+assert(
+	hasFinding(r, 'gate/trunk-merge-direct') && r.findings.length === 1 && r.valid === false && r.verdict === 'drifts',
+	'a direct merge onto the trunk is refused in wasm',
+)
+
+r = trunkAudit({ inventory: { ...trunkInventory, merges: [...trunkInventory.merges,
+	{ merge: 'm-0356', into: 'release/2026.10', from: 'hotfix/invoice-tax-rate', mergedOn: '2026-10-08', via: 'pull-request', pr: 8879 }] } })
+assert(
+	hasFinding(r, 'gate/merge-onto-retired') && r.findings.length === 1 && r.valid === false && r.verdict === 'drifts',
+	'a merge onto a retired release branch is refused in wasm',
+)
+
+r = trunkAudit({ policy: { ...trunkPolicyDoc, promotionLedger: [...trunkPolicyDoc.promotionLedger,
+	{ release: 'release/2026.09', promotedOn: '2026-10-03', retireWithinDays: 2 }] } })
+assert(
+	hasFinding(r, 'gate/promotion-release-unknown') && r.findings.length === 1 && r.valid === false && r.verdict === 'drifts',
+	'a promotion naming a release the inventory never carried is refused in wasm',
+)
 
 console.log(process.exitCode ? 'e2e: FAILED' : 'e2e: all assertions passed')

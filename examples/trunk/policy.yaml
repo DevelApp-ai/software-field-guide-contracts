@@ -1,0 +1,60 @@
+# Trunk policy — The Software Field Guide, issue #121.
+#
+# The branching chapter's second recorded document: the platform's
+# declared word on how the repository's branches behave. The review
+# window bounds how long a review branch may live — a review branch
+# that outlives its window is a de facto trunk, and the gate names
+# it citing both documents. The release risk matrix earns each
+# release branch: a row per release with its risk and the decision
+# on file, because a release branch is a decision, not a cut on a
+# whim — a release branch no matrix row names is refused. The
+# promotion ledger starts the retirement clock the day a release is
+# promoted: the branch must be retired inside the declared window,
+# and a promoted branch still alive past it is drift. A matrix row
+# for a release the inventory does not carry is a decision on file
+# — deferred or refused — and never a drift: availability is not a
+# failure. The validator is honest about what it models: it judges
+# the recorded policy, never the team's intentions, and the window
+# it enforces is the window the policy declares, not the platform's
+# configuration.
+#
+# The policy is seeded, after the chapter's worked example: the
+# storefront platform team's declared disciplines at release time
+# — a fourteen-day review window, the risk matrix that earned both
+# release branches the inventory carries, and the one promotion
+# with its retirement clock. Example dates are chosen relative to
+# the CI anchor date 2026-10-20.
+
+repository: storefront/platform
+version: 1
+reviewedOn: 2026-10-15
+owner: Platform team
+
+# The review window, in days: a review branch must land inside it or
+# the gate names it — long-lived review branches are where
+# unbisectable drift goes to hide.
+reviewWindowDays: 14
+
+# The release risk matrix: one row per release the platform
+# considered, with the risk that made it worth a branch and the
+# decision on file. A row earns the release branch the inventory
+# carries; a row for a release the inventory does not carry is a
+# decision on file, not a drift.
+releaseRiskMatrix:
+  - release: release/2026.11
+    risk: medium
+    decision: release-branch-earned
+    reviewedOn: 2026-10-11
+  - release: release/2026.10
+    risk: low
+    decision: release-branch-earned
+    reviewedOn: 2026-09-08
+
+# The promotion ledger: one row per promotion, with the day the
+# release was promoted and the retirement window the branch must be
+# retired inside. The clock starts on promotion; a branch still
+# alive past it is drift the gate names citing both documents.
+promotionLedger:
+  - release: release/2026.10
+    promotedOn: 2026-10-03
+    retireWithinDays: 2
