@@ -128,14 +128,13 @@ jobs:
         run: |
           {
             echo '### CI debug dump (temporary diagnostic step)'
-            echo '#### previous failed run for this branch'
+            echo '#### run list for this branch'
             echo '```'
-            prev=$(gh run list --workflow ci.yml --branch "$GITHUB_REF_NAME" --status failure --limit 1 --json databaseId --jq '.[0].databaseId' 2>&1 || true)
-            echo "previous failed run id: $prev"
+            gh run list --branch "$GITHUB_REF_NAME" --limit 6 --json databaseId,conclusion,status,displayTitle,name 2>&1 || true
             echo '```'
-            echo '#### its failed-step log (tail 300)'
+            echo '#### failed-step log of run 49627403420 (tail 300)'
             echo '```'
-            gh run view "$prev" --log-failed 2>&1 | tail -300 || true
+            gh run view 49627403420 --log-failed 2>&1 | tail -300 || true
             echo '```'
           } | gh pr comment "${{ github.event.pull_request.number }}" --body-file - || true
 
